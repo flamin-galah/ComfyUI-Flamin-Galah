@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Flamin Galah" width="720">
+  <img src="docs/banner.png" alt="Flamin Galah">
 </p>
 
 # ComfyUI Flamin Galah
