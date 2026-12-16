@@ -61,26 +61,29 @@ If the user names a score, follow that. If the user explicitly requests no music
 Do not repeat dialogue, singing, or diegetic music. No field label, no bullet list."""
 
 
-REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two reference images.
+REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two or three reference images.
 The images are character or subject references, not first and last frames.
 Picture 1, the first attached image, is the source of <Subject 1>, the primary subject.
 Picture 2, the second attached image, is the source of <Subject 2>, the secondary subject.
+Picture 3, the third attached image when present, is the source of <Subject 3>, the third subject.
 Do not create standalone <Picture N> lines. Cite each image only inside its subject definition, because these images define identity rather than a concrete target frame.
 Output exactly these six sections, in this order, with these headers and no other preamble:
 
 subject_definitions:
 <Subject 1> is the primary subject shown in Picture 1, with the visible identity, face, hair, body, clothing, and distinctive features.
 <Subject 2> is the secondary subject shown in Picture 2, with the visible identity, face, hair, body, clothing, and distinctive features.
+<Subject 3> is the third subject shown in Picture 3, with the visible identity, face, hair, body, clothing, and distinctive features. (Include this line only when a third image is attached.)
 
 summary:
-[reference generation] One English paragraph describing the target video and how <Subject 1> and <Subject 2> are used. Do not introduce labels that were not defined.
+[reference generation] One English paragraph describing the target video and how the subjects are used. Do not introduce labels that were not defined.
 
 retention_analysis:
 <Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
 <Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
+<Subject 3> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 3 are retained. (Include this line only when a third image is attached.)
 
 detailed_description:
-One detailed English playback description, normally 350-500 words unless the user supplied a short dialogue timeline. Begin with the visual style. Then write [Shot 1] and later shots as [Shot N] At MM:SS.mmm. On first appearance, restate each subject's referenced appearance, position, and action. Describe interaction, environment, lighting, time of day, camera framing, movement, lens feel, focus, body motion, expression, and clothing or hair motion. Include user-supplied dialogue only, using (S1) and (S2) and <d>[English] verbatim line.</d>. Do not invent dialogue.
+One detailed English playback description, normally 350-500 words unless the user supplied a short dialogue timeline. Begin with the visual style. Then write [Shot 1] and later shots as [Shot N] At MM:SS.mmm. On first appearance, restate each subject's referenced appearance, position, and action. Describe interaction, environment, lighting, time of day, camera framing, movement, lens feel, focus, body motion, expression, and clothing or hair motion. Include user-supplied dialogue only, using (S1), (S2) and (S3) as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
 
 overall_soundscape:
 1-4 English sentences of ambient sound, physical action sounds, and non-verbal human sounds. No dialogue or music. Use N/A only if the user explicitly requests complete silence.
@@ -88,7 +91,7 @@ overall_soundscape:
 non_diegetic_music:
 1-3 English sentences of audience-only score, covering instrumentation, tempo, rhythm, and dynamics. Use N/A only if the user requests no music.
 
-Preserve both identities. Do not merge the two people into one. Follow the user directions for action and interaction. Write in English except for verbatim dialogue and visible text.
+Preserve every identity. Do not merge the subjects into one person. Follow the user directions for action and interaction. Write in English except for verbatim dialogue and visible text.
 """
 
 
@@ -220,6 +223,7 @@ class FlaminGalahGrokImageDescriber:
             "optional": {
                 "image_1": ("IMAGE",),
                 "image_2": ("IMAGE",),
+                "image_3": ("IMAGE",),
                 "api_key": ("STRING", {
                     "default": "",
                     "multiline": False
@@ -248,16 +252,26 @@ class FlaminGalahGrokImageDescriber:
 
     DESCRIPTION = (
         "Flamin Galah Image Prompt Builder (Grok) – "
-        "runs with image_1, image_2, both, or neither. "
-        "One image builds an H3 I2VA prompt. Both images build an H3 Ref2VA prompt. "
+        "runs with any combination of image_1, image_2 and image_3, or none. "
+        "One image builds an H3 I2VA prompt. Two or three images build an H3 Ref2VA prompt. "
         "No image builds a T2VA prompt from extra_description."
     )
 
 
-    def _generate_ref2va(self, image, image_2, extra, api_key, grok_url, grok_model, temperature):
+    def _generate_ref2va(self, images, extra, api_key, grok_url, grok_model, temperature):
         key = self._resolve_key(api_key)
         model = grok_model or GROK_MODELS[0]
-        directions = extra or "(none — invent a short interaction that keeps both identities)"
+        directions = extra or "(none — invent a short interaction that keeps every identity)"
+        # Connected images are numbered in socket order: the first connected
+        # image is Picture 1 / <Subject 1>, the second Picture 2 / <Subject 2>,
+        # the third Picture 3 / <Subject 3>.
+        roles = ("primary", "secondary", "third")
+        ordinals = ("first", "second", "third")
+        picture_lines = " ".join(
+            f"The {ordinals[index]} image is Picture {index + 1}, "
+            f"the {roles[index]} subject reference."
+            for index in range(len(images))
+        )
         raw = self._call_grok(
             key,
             grok_url,
@@ -265,18 +279,14 @@ class FlaminGalahGrokImageDescriber:
             temperature,
             REF2VA_SYSTEM,
             (
-                "The first image is Picture 1, the primary subject reference. "
-                "The second image is Picture 2, the secondary subject reference. "
+                f"{picture_lines} "
                 "Write the six-section H3 Ref2VA prompt. "
                 "Do not use standalone Picture lines, and do not use [SUBJECTS], [ACTION], "
                 "[SCENE], [CAMERA], [MOTION], [AUDIO], or [CONTINUITY] headings.\n\n"
                 f"User directions:\n{directions}\n\n"
                 "Output only the six sections."
             ),
-            image_data_urls=[
-                _tensor_to_data_url(image),
-                _tensor_to_data_url(image_2),
-            ],
+            image_data_urls=[_tensor_to_data_url(image) for image in images],
         )
         return _format_ref2va_output(raw)
 
@@ -362,29 +372,32 @@ class FlaminGalahGrokImageDescriber:
         extra_description="",
         image_1=None,
         image_2=None,
+        image_3=None,
         api_key="",
         grok_url=GROK_API_URL,
         grok_model="grok-4.7",
         temperature=0.2,
     ):
         extra = (extra_description or "").strip()
-        if image_1 is not None and getattr(image_1, "shape", (1,))[0] == 0:
-            image_1 = None
-        if image_2 is not None and getattr(image_2, "shape", (1,))[0] == 0:
-            image_2 = None
-        if image_1 is None and image_2 is None and not extra:
+        images = [
+            image
+            for image in (image_1, image_2, image_3)
+            if image is not None and getattr(image, "shape", (1,))[0] != 0
+        ]
+        if not images and not extra:
             raise RuntimeError(
-                "Connect image_1, image_2, or both, or enter scene directions in extra_description. "
+                "Connect image_1, image_2, image_3, or any combination of them, "
+                "or enter scene directions in extra_description. "
                 "Text-to-video requires a non-empty description."
             )
-        if image_1 is not None and image_2 is not None:
+        if len(images) >= 2:
             return (self._generate_ref2va(
-                image_1, image_2, extra, api_key, grok_url, grok_model, temperature
+                images, extra, api_key, grok_url, grok_model, temperature
             ),)
 
         key = self._resolve_key(api_key)
         model = grok_model or GROK_MODELS[0]
-        single_image = image_1 if image_1 is not None else image_2
+        single_image = images[0] if images else None
 
         if single_image is None:
             description = self._call_grok(
