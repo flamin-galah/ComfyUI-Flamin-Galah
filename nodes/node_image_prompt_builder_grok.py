@@ -61,11 +61,12 @@ If the user names a score, follow that. If the user explicitly requests no music
 Do not repeat dialogue, singing, or diegetic music. No field label, no bullet list."""
 
 
-REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two or three reference images.
+REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two, three or four reference images.
 The images are character or subject references, not first and last frames.
 Picture 1, the first attached image, is the source of <Subject 1>, the primary subject.
 Picture 2, the second attached image, is the source of <Subject 2>, the secondary subject.
 Picture 3, the third attached image when present, is the source of <Subject 3>, the third subject.
+Picture 4, the fourth attached image when present, is the source of <Subject 4>, the fourth subject.
 Do not create standalone <Picture N> lines. Cite each image only inside its subject definition, because these images define identity rather than a concrete target frame.
 Output exactly these six sections, in this order, with these headers and no other preamble:
 
@@ -73,6 +74,7 @@ subject_definitions:
 <Subject 1> is the primary subject shown in Picture 1, with the visible identity, face, hair, body, clothing, and distinctive features.
 <Subject 2> is the secondary subject shown in Picture 2, with the visible identity, face, hair, body, clothing, and distinctive features.
 <Subject 3> is the third subject shown in Picture 3, with the visible identity, face, hair, body, clothing, and distinctive features. (Include this line only when a third image is attached.)
+<Subject 4> is the fourth subject shown in Picture 4, with the visible identity, face, hair, body, clothing, and distinctive features. (Include this line only when a fourth image is attached.)
 
 summary:
 [reference generation] One English paragraph describing the target video and how the subjects are used. Do not introduce labels that were not defined.
@@ -81,9 +83,10 @@ retention_analysis:
 <Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
 <Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
 <Subject 3> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 3 are retained. (Include this line only when a third image is attached.)
+<Subject 4> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 4 are retained. (Include this line only when a fourth image is attached.)
 
 detailed_description:
-One detailed English playback description, normally 350-500 words unless the user supplied a short dialogue timeline. Begin with the visual style. Then write [Shot 1] and later shots as [Shot N] At MM:SS.mmm. On first appearance, restate each subject's referenced appearance, position, and action. Describe interaction, environment, lighting, time of day, camera framing, movement, lens feel, focus, body motion, expression, and clothing or hair motion. Include user-supplied dialogue only, using (S1), (S2) and (S3) as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
+One detailed English playback description, normally 350-500 words unless the user supplied a short dialogue timeline. Begin with the visual style. Then write [Shot 1] and later shots as [Shot N] At MM:SS.mmm. On first appearance, restate each subject's referenced appearance, position, and action. Describe interaction, environment, lighting, time of day, camera framing, movement, lens feel, focus, body motion, expression, and clothing or hair motion. Include user-supplied dialogue only, using (S1), (S2), (S3) and (S4) as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
 
 overall_soundscape:
 1-4 English sentences of ambient sound, physical action sounds, and non-verbal human sounds. No dialogue or music. Use N/A only if the user explicitly requests complete silence.
@@ -224,6 +227,7 @@ class FlaminGalahGrokImageDescriber:
                 "image_1": ("IMAGE",),
                 "image_2": ("IMAGE",),
                 "image_3": ("IMAGE",),
+                "image_4": ("IMAGE",),
                 "api_key": ("STRING", {
                     "default": "",
                     "multiline": False
@@ -252,8 +256,8 @@ class FlaminGalahGrokImageDescriber:
 
     DESCRIPTION = (
         "Flamin Galah Image Prompt Builder (Grok) – "
-        "runs with any combination of image_1, image_2 and image_3, or none. "
-        "One image builds an H3 I2VA prompt. Two or three images build an H3 Ref2VA prompt. "
+        "runs with any combination of image_1, image_2, image_3 and image_4, or none. "
+        "One image builds an H3 I2VA prompt. Two, three or four images build an H3 Ref2VA prompt. "
         "No image builds a T2VA prompt from extra_description."
     )
 
@@ -264,9 +268,9 @@ class FlaminGalahGrokImageDescriber:
         directions = extra or "(none — invent a short interaction that keeps every identity)"
         # Connected images are numbered in socket order: the first connected
         # image is Picture 1 / <Subject 1>, the second Picture 2 / <Subject 2>,
-        # the third Picture 3 / <Subject 3>.
-        roles = ("primary", "secondary", "third")
-        ordinals = ("first", "second", "third")
+        # the third Picture 3 / <Subject 3>, the fourth Picture 4 / <Subject 4>.
+        roles = ("primary", "secondary", "third", "fourth")
+        ordinals = ("first", "second", "third", "fourth")
         picture_lines = " ".join(
             f"The {ordinals[index]} image is Picture {index + 1}, "
             f"the {roles[index]} subject reference."
@@ -373,6 +377,7 @@ class FlaminGalahGrokImageDescriber:
         image_1=None,
         image_2=None,
         image_3=None,
+        image_4=None,
         api_key="",
         grok_url=GROK_API_URL,
         grok_model="grok-4.7",
@@ -381,12 +386,12 @@ class FlaminGalahGrokImageDescriber:
         extra = (extra_description or "").strip()
         images = [
             image
-            for image in (image_1, image_2, image_3)
+            for image in (image_1, image_2, image_3, image_4)
             if image is not None and getattr(image, "shape", (1,))[0] != 0
         ]
         if not images and not extra:
             raise RuntimeError(
-                "Connect image_1, image_2, image_3, or any combination of them, "
+                "Connect image_1, image_2, image_3, image_4, or any combination of them, "
                 "or enter scene directions in extra_description. "
                 "Text-to-video requires a non-empty description."
             )
