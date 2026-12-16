@@ -253,26 +253,29 @@ If the user supplies spoken lines or lyrics, include them. Do not invent dialogu
 Output only the shot paragraph. No field labels, alignment instruction, lists, soundscape, music, or preamble."""
 
 
-REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two reference images.
+REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two or three reference images.
 The images are character or subject references, not first and last frames.
 Picture 1, the first attached image, is the source of <Subject 1>, the primary subject.
 Picture 2, the second attached image, is the source of <Subject 2>, the secondary subject.
+Picture 3, the third attached image when present, is the source of <Subject 3>, the third subject.
 Do not create standalone <Picture N> lines. Cite each image only inside its subject definition.
 Output exactly these six sections, in this order, with these headers and no other preamble:
 
 subject_definitions:
 <Subject 1> is the primary subject shown in Picture 1, with the visible identity, face, hair, body, clothing, and distinctive features.
 <Subject 2> is the secondary subject shown in Picture 2, with the visible identity, face, hair, body, clothing, and distinctive features.
+<Subject 3> is the third subject shown in Picture 3, with the visible identity, face, hair, body, clothing, and distinctive features. (Include this line only when a third image is attached.)
 
 summary:
-[reference generation] One English paragraph describing the target video and how <Subject 1> and <Subject 2> are used.
+[reference generation] One English paragraph describing the target video and how the subjects are used.
 
 retention_analysis:
 <Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
 <Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
+<Subject 3> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 3 are retained. (Include this line only when a third image is attached.)
 
 detailed_description:
-One detailed English playback description. Begin with the visual style. Then write [Shot 1]. On first appearance, restate each subject's referenced appearance, position, and action. Include user-supplied dialogue only, using (S1) and (S2) and <d>[English] verbatim line.</d>. Do not invent dialogue.
+One detailed English playback description. Begin with the visual style. Then write [Shot 1]. On first appearance, restate each subject's referenced appearance, position, and action. Include user-supplied dialogue only, using (S1), (S2) and (S3) as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
 
 overall_soundscape:
 1-4 English sentences of ambient sound, physical action sounds, and non-verbal human sounds. No dialogue or music. Use N/A only if the user explicitly requests complete silence.
@@ -280,7 +283,7 @@ overall_soundscape:
 non_diegetic_music:
 1-3 English sentences of audience-only score, covering instrumentation, tempo, rhythm, and dynamics. Use N/A only if the user requests no music.
 
-Preserve both identities. Do not merge the two people into one. Write in English except for verbatim dialogue and visible text.
+Preserve every identity. Do not merge the subjects into one person. Write in English except for verbatim dialogue and visible text.
 """
 
 
@@ -313,10 +316,8 @@ def _clean_ref2va_raw(text):
     text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
     text = re.sub(r"</?(?:div|span|p|b|i|strong|em|html|body)(?:\s[^>]*)?>", "", text, flags=re.IGNORECASE)
     # Normalize short subject tags to the official form
-    text = re.sub(r"<Sub\s*1>", "<Subject 1>", text, flags=re.IGNORECASE)
-    text = re.sub(r"<Sub\s*2>", "<Subject 2>", text, flags=re.IGNORECASE)
-    text = re.sub(r"<Subject1>", "<Subject 1>", text, flags=re.IGNORECASE)
-    text = re.sub(r"<Subject2>", "<Subject 2>", text, flags=re.IGNORECASE)
+    text = re.sub(r"<Sub\s*([123])>", r"<Subject \1>", text, flags=re.IGNORECASE)
+    text = re.sub(r"<Subject([123])>", r"<Subject \1>", text, flags=re.IGNORECASE)
     # Collapse repeated headers inside music/soundscape content
     text = re.sub(r"(overall_soundscape:\s*)+", "overall_soundscape:\n", text, flags=re.IGNORECASE)
     text = re.sub(r"(non_diegetic_music:\s*)+", "non_diegetic_music:\n", text, flags=re.IGNORECASE)
@@ -370,6 +371,7 @@ class FlaminGalahImageDescriber:
             "optional": {
                 "image_1": ("IMAGE",),
                 "image_2": ("IMAGE",),
+                "image_3": ("IMAGE",),
                 "ollama_url": ("STRING", {
                     "default": "http://localhost:11434"
                 }),
@@ -401,8 +403,8 @@ class FlaminGalahImageDescriber:
 
     DESCRIPTION = (
         "Flamin Galah Image Prompt Builder (Ollama) – "
-        "local Ollama only. Runs with image_1, image_2, both, or none. "
-        "One image writes I2V or I2I. Both images write Ref2VA, or a two-subject I2I paragraph. "
+        "local Ollama only. Runs with any combination of image_1, image_2 and image_3, or none. "
+        "One image writes I2V or I2I. Two or three images write Ref2VA, or a multi-subject I2I paragraph. "
         "No image writes T2VA, or a plain paragraph, from extra_description."
     )
 
@@ -486,6 +488,7 @@ class FlaminGalahImageDescriber:
         extra_description="",
         image_1=None,
         image_2=None,
+        image_3=None,
         ollama_url="http://localhost:11434",
         vision_model="",
         prompt_model="",
@@ -507,25 +510,33 @@ class FlaminGalahImageDescriber:
         mode = "I2I" if raw in ("i2i", "image to image", "t2i", "t2t") else "I2V"
         extra = (extra_description or "").strip()
         extra_block = extra if extra else "(none)"
-        primary = _present_image(image_1)
-        secondary = _present_image(image_2)
+        images = [
+            image
+            for image in (
+                _present_image(image_1),
+                _present_image(image_2),
+                _present_image(image_3),
+            )
+            if image is not None
+        ]
 
-        if primary is None and secondary is None:
+        if not images:
             if not extra:
                 raise RuntimeError(
-                    "Connect image_1, image_2, or both, or enter scene directions in extra_description."
+                    "Connect image_1, image_2, image_3, or any combination of them, "
+                    "or enter scene directions in extra_description."
                 )
             output = self._generate_text_only(
                 mode, extra, extra_block, ollama_url, prompt_model, temperature
             )
             return (self._append_lora(output, lora_tag),)
-        if primary is not None and secondary is not None:
-            output = self._generate_two_images(
-                mode, primary, secondary, extra, extra_block, ollama_url, vision_model, prompt_model, temperature
+        if len(images) >= 2:
+            output = self._generate_multiple_images(
+                mode, images, extra, extra_block, ollama_url, vision_model, prompt_model, temperature
             )
             return (self._append_lora(output, lora_tag),)
 
-        image = primary if primary is not None else secondary
+        image = images[0]
         frames_b64 = [_tensor_to_base64_png(image)]
 
         source_description = self._call_ollama(
@@ -673,81 +684,104 @@ class FlaminGalahImageDescriber:
         return _format_i2v_output(description, soundscape, music) if mode == "I2V" else description
 
     def _generate_two_images(self, mode, primary, secondary, extra, extra_block, ollama_url, vision_model, prompt_model, temperature):
+        return self._generate_multiple_images(
+            mode, [primary, secondary], extra, extra_block, ollama_url, vision_model, prompt_model, temperature
+        )
+
+    def _generate_multiple_images(self, mode, images, extra, extra_block, ollama_url, vision_model, prompt_model, temperature):
         # Describe each image with the vision model, then write with the (text-only) prompt model.
         # Sending images directly to a non-vision prompt model causes Ollama HTTP 400.
-        desc1 = self._call_ollama(
-            (
-                "Describe this image in rich visual detail. "
-                "Focus on style, lighting, composition, subject appearance, "
-                "pose, clothing, environment, textures and atmosphere. "
-                "Be explicit. Output only the description."
-            ),
-            ollama_url,
-            vision_model,
-            temperature,
-            OLLAMA_VISION_SYSTEM,
-            images_b64=[_tensor_to_base64_png(primary)],
+        # Connected images are numbered in socket order: the first connected image is
+        # Picture 1 / <Subject 1>, the second Picture 2 / <Subject 2>, the third
+        # Picture 3 / <Subject 3>.
+        roles = ("primary", "secondary", "third")
+        count_word = {2: "two", 3: "three"}[len(images)]
+
+        descriptions = []
+        for image in images:
+            description = self._call_ollama(
+                (
+                    "Describe this image in rich visual detail. "
+                    "Focus on style, lighting, composition, subject appearance, "
+                    "pose, clothing, environment, textures and atmosphere. "
+                    "Be explicit. Output only the description."
+                ),
+                ollama_url,
+                vision_model,
+                temperature,
+                OLLAMA_VISION_SYSTEM,
+                images_b64=[_tensor_to_base64_png(image)],
+            )
+            descriptions.append(_normalize_single_image_references(description))
+
+        description_block = "\n\n".join(
+            f"Picture {index} ({roles[index - 1]}) description:\n{description}"
+            for index, description in enumerate(descriptions, start=1)
         )
-        desc2 = self._call_ollama(
-            (
-                "Describe this image in rich visual detail. "
-                "Focus on style, lighting, composition, subject appearance, "
-                "pose, clothing, environment, textures and atmosphere. "
-                "Be explicit. Output only the description."
-            ),
-            ollama_url,
-            vision_model,
-            temperature,
-            OLLAMA_VISION_SYSTEM,
-            images_b64=[_tensor_to_base64_png(secondary)],
-        )
-        desc1 = _normalize_single_image_references(desc1)
-        desc2 = _normalize_single_image_references(desc2)
+        subject_tags = [f"<Subject {index}>" for index in range(1, len(images) + 1)]
+        subject_list = ", ".join(subject_tags[:-1]) + " and " + subject_tags[-1]
 
         if mode == "I2I":
+            subject_intro = ", ".join(
+                f"Picture {index} is the {roles[index - 1]} subject"
+                for index in range(1, len(images) + 1)
+            )
             raw = self._call_ollama(
                 (
-                    "The first description is the primary subject. The second is the secondary subject. "
-                    "Write a single image-prompt paragraph that uses both. "
+                    f"The descriptions are subject references in order: {subject_intro}. "
+                    "Write a single image-prompt paragraph that uses all of them. "
                     "Do not merge them into one person.\n\n"
-                    f"Primary subject description:\n{desc1}\n\n"
-                    f"Secondary subject description:\n{desc2}\n\n"
+                    f"{description_block}\n\n"
                     f"User directions:\n{extra_block}\n\n"
                     "Output only the paragraph."
                 ),
                 ollama_url,
                 prompt_model,
                 temperature,
-                "You write a plain two-subject image prompt from text descriptions. No field labels or preamble.",
+                f"You write a plain {count_word}-subject image prompt from text descriptions. No field labels or preamble.",
             )
             return _format_i2i_output(raw)
 
         # Core visual sections only; soundscape and music are written in separate focused calls
         # so smaller local models are less likely to drop required headers.
+        subject_definitions = "\n".join(
+            f"<Subject {index}> is the {roles[index - 1]} subject shown in Picture {index}: "
+            f"[detailed identity, face, hair, body, clothing or nudity, tattoos, jewelry, and "
+            f"distinctive features from description {index}]."
+            for index in range(1, len(images) + 1)
+        )
+        retention_lines = "\n".join(
+            f"<Subject {index}> (appears in [Shot 1]): fully_preserved - identity, facial features, "
+            f"clothing, and visual characteristics from Picture {index} are retained."
+            for index in range(1, len(images) + 1)
+        )
+        speaker_ids = "/".join(f"(S{index})" for index in range(1, len(images) + 1))
+        short_tags = ", ".join(f"<Sub{index}>" for index in range(1, len(images) + 1))
+
         core_system = (
-            "You write the visual sections of a MiniMax H3 Ref2VA prompt from two subject descriptions.\n"
+            f"You write the visual sections of a MiniMax H3 Ref2VA prompt from {count_word} subject descriptions.\n"
             "Match the style of a high-quality reference-generation prompt: specific, concrete, and identity-preserving.\n"
             "Output exactly these four sections, in this order, with these headers and no other preamble or HTML:\n\n"
             "subject_definitions:\n"
-            "<Subject 1> is the primary subject shown in Picture 1: [detailed identity, face, hair, body, clothing, distinctive features from the first description].\n"
-            "<Subject 2> is the secondary subject shown in Picture 2: [detailed identity, face, hair, body, clothing or nudity, tattoos, jewelry, and distinctive features from the second description].\n\n"
+            f"{subject_definitions}\n\n"
             "summary:\n"
-            "[reference generation] One clear English paragraph describing the target action and how <Subject 1> and <Subject 2> interact while both identities stay fully preserved.\n\n"
+            "[reference generation] One clear English paragraph describing the target action and how "
+            f"{subject_list} interact while every identity stays fully preserved.\n\n"
             "retention_analysis:\n"
-            "<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.\n"
-            "<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.\n\n"
+            f"{retention_lines}\n\n"
             "detailed_description:\n"
             "Begin with the visual style and lighting. Then write [Shot 1]. "
             "Restate each subject's key appearance on first mention. Describe continuous action, camera, and clothing state in concrete detail. "
-            "Keep both people separate. Do not invent dialogue. If the user supplied spoken lines, include them with (S1)/(S2) and <d>[English] verbatim line.</d>.\n\n"
-            "Do not write overall_soundscape or non_diegetic_music. Use the exact tags <Subject 1> and <Subject 2>. "
-            "Do not use <Sub1>, <Sub2>, or HTML tags."
+            f"Keep all subjects separate. Do not invent dialogue. If the user supplied spoken lines, include them with {speaker_ids} and <d>[English] verbatim "
+            "line.</d>.\n\n"
+            "Do not write overall_soundscape or non_diegetic_music. Use the exact tags "
+            f"{subject_list}. "
+            f"Do not use {short_tags}, or HTML tags."
         )
         core = self._call_ollama(
             (
                 "Write the four visual sections of an H3 Ref2VA prompt from these descriptions.\n\n"
-                f"Picture 1 (primary) description:\n{desc1}\n\n"
-                f"Picture 2 (secondary) description:\n{desc2}\n\n"
+                f"{description_block}\n\n"
                 f"User directions:\n{extra_block}\n\n"
                 "Output only the four sections: subject_definitions, summary, retention_analysis, detailed_description."
             ),
@@ -762,7 +796,7 @@ class FlaminGalahImageDescriber:
                 "From these subject descriptions and directions, write overall_soundscape as 1-4 English sentences. "
                 "Ambient sound, physical action sounds, and non-verbal human sounds only. No dialogue, singing, or music. "
                 "Use N/A only if the user explicitly requests complete silence.\n\n"
-                f"Primary description:\n{desc1}\n\nSecondary description:\n{desc2}\n\n"
+                f"{description_block}\n\n"
                 f"User directions:\n{extra_block}\n\n"
                 "Output only the paragraph."
             ),
@@ -775,7 +809,7 @@ class FlaminGalahImageDescriber:
             (
                 "From these subject descriptions and directions, write non_diegetic_music as 1-3 English sentences. "
                 "Instrumentation, tempo, rhythm, and dynamics. Use N/A only if the user explicitly requests no music.\n\n"
-                f"Primary description:\n{desc1}\n\nSecondary description:\n{desc2}\n\n"
+                f"{description_block}\n\n"
                 f"User directions:\n{extra_block}\n\n"
                 "Output only the music paragraph or N/A."
             ),

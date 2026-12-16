@@ -19,7 +19,7 @@ Prompt nodes appear under **Add Node → prompt → Flamin Galah**. The shutdown
 | Node | Input workflow | Provider | Output |
 | --- | --- | --- | --- |
 | **Flamin Galah Prompt Director (Ollama)** | Scene fields; optional first-frame image | Ollama | H3-style T2VA or I2VA prompt |
-| **Flamin Galah Image Prompt Builder (Ollama)** | Optional `image_1`, optional `image_2`, plus scene directions | Ollama | I2V or I2I from one image, Ref2VA from both, or T2VA with no image |
+| **Flamin Galah Image Prompt Builder (Ollama)** | Optional `image_1`, `image_2` and `image_3`, plus scene directions | Ollama | I2V or I2I from one image, Ref2VA from two or three, or T2VA with no image |
 | **Flamin Galah Image Prompt Builder (Grok)** | Optional `image_1`, optional `image_2`, plus scene directions | xAI Grok API | I2VA from either image, Ref2VA from both, or T2VA with no image |
 | **Flamin Galah Shutdown** | Pass-through trigger; enabled toggle; action; delay | Local (Windows) | Pass-through trigger (optional shutdown/reboot) |
 
@@ -183,15 +183,17 @@ If the writer fails, this node returns a structured text fallback and logs the f
 
 ![Flamin Galah Image Prompt Builder (Ollama) — example workflow](docs/image_prompt_builder_ollama.png)
 
-Starts from a still image and uses separate Ollama vision and writing passes. It does not accept video input.
+Starts from still images and uses separate Ollama vision and writing passes. It does not accept video input.
 
-1. The vision model describes the first image in the batch (downsized to a max side of 1024 px and encoded as JPEG).
+1. The vision model describes each connected image (first item of each batch, downsized to a max side of 1024 px and encoded as JPEG). With one image connected, that still is the first frame. With two or three connected, the stills are subject references — Picture 1, Picture 2 and Picture 3 in socket order — and **Image to Video** mode writes a six-section Ref2VA prompt with `<Subject 1>`, `<Subject 2>` and, for three images, `<Subject 3>`; **Image to Image** mode writes a multi-subject paragraph instead. With no image connected, `extra_description` alone drives a text-only prompt.
 2. **Grok-style enhance pass** (Image to Video with a non-empty `extra_description`): a dedicated writer call rewrites the description into a stronger `[Shot 1]` paragraph. It locks the source identity, clothing, style, lighting, and composition at 0.00 seconds, then develops every user request only as action and camera that continues after the first frame. It will not turn an illustration or stylized image into live-action. If `extra_description` is empty, a lighter continuation writer is used instead.
 3. In **Image to Video** mode, separate calls then write the soundscape and non-diegetic music. **Image to Image** mode skips those calls and returns a plain paragraph.
 
 | Input | Purpose |
 | --- | --- |
-| `image` | Required `IMAGE`; only batch item 0 is used. |
+| `image_1` | Optional `IMAGE`. Alone, the first-frame still. With other images, the Picture 1 subject source. Only batch item 0 is used. |
+| `image_2` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. Only batch item 0 is used. |
+| `image_3` | Optional `IMAGE`. Alone, the first-frame still. With `image_1` and `image_2`, the Picture 3 / `<Subject 3>` source. Only batch item 0 is used. |
 | `output_mode` | `Image to Video` or `Image to Image`. |
 | `extra_description` | Additional action, camera direction, or continuation; empty by default. |
 | `vision_model` | Vision-capable Ollama model. |
@@ -286,7 +288,7 @@ non_diegetic_music: Sparse piano notes at a slow tempo, joined by a soft sustain
 ```
 
 
-Two-image output uses MiniMax H3 full-reference sections, not bracketed production headings. Character stills are cited inside `<Subject 1>` and `<Subject 2>`; standalone `<Picture N>` lines are reserved for concrete frame anchors.
+Multi-image output (two or three stills on the Ollama node, two on the Grok node) uses MiniMax H3 full-reference sections, not bracketed production headings. Character stills are cited inside `<Subject 1>`, `<Subject 2>` and, with three images, `<Subject 3>`; standalone `<Picture N>` lines are reserved for concrete frame anchors.
 
 ```text
 subject_definitions:
@@ -352,11 +354,12 @@ Load Image → Flamin Galah Image Prompt Builder (Ollama) → h3_prompt
 Load Image → Flamin Galah Image Prompt Builder (Grok) → h3_prompt
 ```
 
-**Two-image reference prompting**
+**Multi-image reference prompting**
 
 ```text
 Load Image (primary) → image_1
 Load Image (secondary) → image_2
+Load Image (third, optional, Ollama node only) → image_3
 Flamin Galah Image Prompt Builder (Ollama or Grok) → h3_prompt
 ```
 
