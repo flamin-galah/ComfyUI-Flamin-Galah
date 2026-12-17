@@ -1,0 +1,98 @@
+name: Create GitHub release
+
+# Creates a tagged GitHub release whose notes are taken from CHANGELOG.md.
+#
+# Two ways to run it:
+#   1. Push a version tag, e.g. `git tag v1.5.0 && git push origin v1.5.0`
+#   2. Run it manually from the Actions tab and enter the version
+#      (without the leading "v"); the workflow creates the tag for you.
+#
+# Either way the version must already match `version` in pyproject.toml
+# and have a matching "## [x.y.z]" section in CHANGELOG.md, otherwise
+# the workflow stops without releasing anything.
+#
+# Publishing to the Comfy Registry is separate: see publish_action.yml,
+# which runs when pyproject.toml changes on main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the leading v (must match pyproject.toml)"
+        required: true
+        type: string
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: create-github-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create GitHub release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          VERSION="${VERSION#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version '$VERSION' is not in x.y.z form."
+            exit 1
+          fi
+          PYPROJECT_VERSION="$(grep -m1 '^version' pyproject.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          if [ "$VERSION" != "$PYPROJECT_VERSION" ]; then
+            echo "::error::Version $VERSION does not match pyproject.toml version $PYPROJECT_VERSION. Bump pyproject.toml first."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { capture = 1; next }
+            capture && /^## \[/ { exit }
+            capture { print }
+          ' CHANGELOG.md > release-notes.md
+          # Drop leading blank lines; fail if the section is missing or empty.
+          sed -i -e :a -e '/^\n*$/{$d;N;ba}' release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::No '## [$VERSION]' section with notes found in CHANGELOG.md."
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            --target "${{ github.sha }}" \
+            --title "Flamin Galah $TAG" \
+            --notes-file release-notes.md
