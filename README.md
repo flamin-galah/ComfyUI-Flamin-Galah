@@ -6,7 +6,7 @@
 
 **Director-style prompt building for MiniMax H3, powered by local Ollama models or the xAI Grok API.**
 
-Turn scene directions or a reference image into structured video prompts, including visual descriptions, soundscapes, and music guidance. All three nodes are geared towards **MiniMax H3**
+Turn scene directions or a reference image into structured video prompts, including visual descriptions, soundscapes, and music guidance. All three nodes are geared towards **MiniMax H3**.
 
 Every node returns one `STRING` output named **`h3_prompt`**. This pack builds prompts; it does **not** generate images or videos, install MiniMax models, or submit video-generation jobs.
 
@@ -14,14 +14,13 @@ Every node returns one `STRING` output named **`h3_prompt`**. This pack builds p
 
 ## Nodes at a glance
 
-Prompt nodes appear under **Add Node → prompt → Flamin Galah**. The shutdown node appears under **Add Node → System**.
+The nodes appear under **Add Node → prompt → Flamin Galah**.
 
 | Node | Input workflow | Provider | Output |
 | --- | --- | --- | --- |
 | **Flamin Galah Prompt Director (Ollama)** | Scene fields; optional first-frame image | Ollama | H3-style T2VA or I2VA prompt |
 | **Flamin Galah Image Prompt Builder (Ollama)** | Dynamic image sockets up to `image_8`, plus scene directions | Ollama | I2V or I2I from one image, Ref2VA from two or more, or T2VA with no image |
 | **Flamin Galah Image Prompt Builder (Grok)** | Dynamic image sockets up to `image_8`, plus scene directions | xAI Grok API | I2VA from one image, Ref2VA from two or more, or T2VA with no image |
-| **Flamin Galah Shutdown** | Pass-through trigger; enabled toggle; action; delay | Local (Windows) | Pass-through trigger (optional shutdown/reboot) |
 
 **T2VA** means the pack's text-to-video-with-audio prompt mode. **I2VA** means its image-to-video-with-audio prompt mode. These labels describe prompt text, not generation performed by the nodes.
 
@@ -37,7 +36,7 @@ comfy node install comfyui-flamin-galah
 ```
 
 Then fully restart ComfyUI and add the nodes from **prompt → Flamin
-Galah** (the shutdown node is under **System**). Updates arrive through
+Galah**. Updates arrive through
 Manager as new versions are published to the
 [Comfy Registry](https://registry.comfy.org).
 
@@ -255,23 +254,6 @@ Uses the configured xAI-compatible API rather than Ollama.
 
 A run makes **two model calls**, or **three** when extra directions are supplied. The original image is attached to the first call; later calls use text derived from the description. API failures raise errors rather than using the Prompt Director's structured fallback.
 
-### Flamin Galah Shutdown
-
-![Flamin Galah Shutdown connected after Save Video](docs/shutdown_node.png)
-
-Pass-through node for the end of a workflow (for example after a video save). When **enabled** is on, it issues a Windows `shutdown` or `reboot` command after the given delay. When off, it does nothing and simply passes the trigger through.
-
-| Input | Purpose |
-| --- | --- |
-| `trigger` | Any input. Passed through unchanged. Used so the node can sit after another node (for example Save Video). |
-| `enabled` | Boolean toggle. Default `false`. When off, the node does nothing. |
-| `action` | `shutdown` or `reboot`. |
-| `delay_seconds` | Delay before the action. 10 to 86400, default 60. |
-
-- Windows only. Requires the process to have permission to run `shutdown`.
-- Appears under **Add Node → System**.
-- To cancel a pending shutdown or reboot, open a Command Prompt and run: `shutdown -a`
-
 ## Prompt structure and examples
 
 The video-oriented paths use these fields:
@@ -383,12 +365,6 @@ Load Image (secondary) → image_2
 Load Image (third, optional) → image_3
 Load Image (more, optional) → image_4 … image_8 (sockets appear as you connect)
 Flamin Galah Image Prompt Builder (Ollama or Grok) → h3_prompt
-```
-
-**Shutdown after save**
-
-```text
-... → Save Video → Flamin Galah Shutdown (trigger) → (optional)
 ```
 
 ## Changelog

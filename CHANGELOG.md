@@ -15,6 +15,12 @@ The version in `pyproject.toml` is the source of truth; see
   bumps to the Comfy Registry, a workflow that creates tagged GitHub
   releases from this changelog, and maintainer release notes.
 
+### Removed
+
+- The Flamin Galah Shutdown node. The pack is now the three MiniMax H3
+  prompt nodes only; workflows using the shutdown node will need it
+  removed or replaced before updating.
+
 ### Fixed
 
 - README installation now leads with ComfyUI-Manager / the Comfy
