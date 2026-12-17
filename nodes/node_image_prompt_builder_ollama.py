@@ -335,24 +335,24 @@ Output only the shot paragraph. No field labels, alignment instruction, lists, s
 
 REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from multiple reference images. The exact number of attached images is given in the user message.
 The images are character or subject references, not first and last frames.
-Picture 1, the first attached image, is the source of <Subject 1>, the primary subject.
-Picture 2, the second attached image, is the source of <Subject 2>, the secondary subject.
-Each further attached image continues the same pattern in order: Picture N is the source of <Subject N>, up to the final attached image.
+<Picture 1>, the first attached image, is the source of <Subject 1>, the primary subject.
+<Picture 2>, the second attached image, is the source of <Subject 2>, the secondary subject.
+Each further attached image continues the same pattern in order: <Picture N> is the source of <Subject N>, up to the final attached image.
 Do not create standalone <Picture N> lines. Cite each image only inside its subject definition.
 Output exactly these six sections, in this order, with these headers and no other preamble:
 
 subject_definitions:
-<Subject 1> is the primary subject shown in Picture 1, with the visible identity, face, hair, body, clothing, and distinctive features.
-<Subject 2> is the secondary subject shown in Picture 2, with the visible identity, face, hair, body, clothing, and distinctive features.
-Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> shown in Picture N. Include exactly one definition per attached image and no others.
+<Subject 1> is the primary subject shown in <Picture 1>, with the visible identity, face, hair, body, clothing, and distinctive features.
+<Subject 2> is the secondary subject shown in <Picture 2>, with the visible identity, face, hair, body, clothing, and distinctive features.
+Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> shown in <Picture N>. Include exactly one definition per attached image and no others.
 
 summary:
 [reference generation] One English paragraph describing the target video and how the subjects are used.
 
 retention_analysis:
-<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
-<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
-Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> from Picture N. Include exactly one retention line per attached image and no others.
+<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from <Picture 1> are retained.
+<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from <Picture 2> are retained.
+Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> from <Picture N>. Include exactly one retention line per attached image and no others.
 
 detailed_description:
 One detailed English playback description. Begin with the visual style. Then write [Shot 1]. On first appearance, restate each subject's referenced appearance, position, and action. Include user-supplied dialogue only, using (S1), (S2) and so on, one speaker id per subject, as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
@@ -426,6 +426,14 @@ def _format_ref2va_output(raw, expected_subjects=0):
         value = chunks[header]
         value = re.sub(r"\n{3,}", "\n\n", value).strip()
         chunks[header] = value
+    # Official H3 labels use angle brackets: plain "Picture 1" in the label
+    # sections becomes <Picture 1>.
+    for section in ("subject_definitions", "retention_analysis"):
+        chunks[section] = re.sub(
+            r"(?<!<)\bPicture (\d+)\b(?!>)",
+            r"<Picture \1>",
+            chunks[section],
+        )
     missing = [header for header in _REF2VA_HEADERS if not chunks.get(header)]
     if missing:
         raise RuntimeError("Ollama reference prompt has empty sections: " + ", ".join(missing))
@@ -453,6 +461,24 @@ def _format_ref2va_output(raw, expected_subjects=0):
                 f"<Subject {expected_subjects}> in both sections)."
             )
     return "\n\n".join(f"{header}:\n{chunks[header]}" for header in _REF2VA_HEADERS)
+
+
+MAX_H3_PROMPT_CHARS = 7000
+
+
+def _check_prompt_length(prompt):
+    """Warn if a prompt exceeds MiniMax H3's 7,000-character limit.
+
+    The prompt is still returned so the work is not lost; trimming a
+    structured prompt automatically would break its sections.
+    """
+    if prompt and len(prompt) > MAX_H3_PROMPT_CHARS:
+        print(
+            f"[Flamin Galah] WARNING: prompt is {len(prompt)} characters, "
+            f"over MiniMax H3's {MAX_H3_PROMPT_CHARS}-character limit. "
+            "Trim it before submitting or H3 may reject or truncate it."
+        )
+    return prompt
 
 
 class FlaminGalahImageDescriber:
@@ -620,11 +646,14 @@ class FlaminGalahImageDescriber:
     ):
         self._used_ollama_models = set()
         try:
-            return self._generate(
+            result = self._generate(
                 output_mode, extra_description, image_1, image_2, image_3, image_4,
                 image_5, image_6, image_7, image_8,
                 ollama_url, vision_model, prompt_model, enhance_model, temperature, lora_tag,
             )
+            if (output_mode or "").strip().lower() not in ("i2i", "image to image", "t2i", "t2t"):
+                _check_prompt_length(result[0])
+            return result
         finally:
             if unload_after_run:
                 for model in sorted(self._used_ollama_models):
@@ -912,14 +941,14 @@ class FlaminGalahImageDescriber:
         # Core visual sections only; soundscape and music are written in separate focused calls
         # so smaller local models are less likely to drop required headers.
         subject_definitions = "\n".join(
-            f"<Subject {index}> is the {roles[index - 1]} subject shown in Picture {index}: "
+            f"<Subject {index}> is the {roles[index - 1]} subject shown in <Picture {index}>: "
             f"[detailed identity, face, hair, body, clothing or nudity, tattoos, jewelry, and "
             f"distinctive features from description {index}]."
             for index in range(1, len(images) + 1)
         )
         retention_lines = "\n".join(
             f"<Subject {index}> (appears in [Shot 1]): fully_preserved - identity, facial features, "
-            f"clothing, and visual characteristics from Picture {index} are retained."
+            f"clothing, and visual characteristics from <Picture {index}> are retained."
             for index in range(1, len(images) + 1)
         )
         speaker_ids = "/".join(f"(S{index})" for index in range(1, len(images) + 1))

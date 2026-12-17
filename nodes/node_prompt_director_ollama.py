@@ -282,6 +282,24 @@ def _strip_dialogue_tags(text):
     return cleaned.strip()
 
 
+MAX_H3_PROMPT_CHARS = 7000
+
+
+def _check_prompt_length(prompt):
+    """Warn if a prompt exceeds MiniMax H3's 7,000-character limit.
+
+    The prompt is still returned so the work is not lost; trimming a
+    structured prompt automatically would break its sections.
+    """
+    if prompt and len(prompt) > MAX_H3_PROMPT_CHARS:
+        print(
+            f"[Flamin Galah] WARNING: prompt is {len(prompt)} characters, "
+            f"over MiniMax H3's {MAX_H3_PROMPT_CHARS}-character limit. "
+            "Trim it before submitting or H3 may reject or truncate it."
+        )
+    return prompt
+
+
 class FlaminGalahNSFWPromptGenerator:
 
     @classmethod
@@ -945,7 +963,7 @@ class FlaminGalahNSFWPromptGenerator:
     ):
         self._used_ollama_models = set()
         try:
-            return self._generate(
+            result = self._generate(
                 extra_description, camera, style, lighting, duration_seconds,
                 include_dialogue, dialogue_speaker, dialogue, dialogue_language,
                 soundscape, music, extra_details, ollama_model,
@@ -953,6 +971,8 @@ class FlaminGalahNSFWPromptGenerator:
                 temperature=temperature, negative_notes=negative_notes,
                 lora_tags=lora_tags,
             )
+            _check_prompt_length(result[0])
+            return result
         finally:
             if unload_after_run:
                 for model in sorted(self._used_ollama_models):

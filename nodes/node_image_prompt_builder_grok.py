@@ -64,24 +64,24 @@ Do not repeat dialogue, singing, or diegetic music. No field label, no bullet li
 
 REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from multiple reference images. The exact number of attached images is given in the user message.
 The images are character or subject references, not first and last frames.
-Picture 1, the first attached image, is the source of <Subject 1>, the primary subject.
-Picture 2, the second attached image, is the source of <Subject 2>, the secondary subject.
-Each further attached image continues the same pattern in order: Picture N is the source of <Subject N>, up to the final attached image.
+<Picture 1>, the first attached image, is the source of <Subject 1>, the primary subject.
+<Picture 2>, the second attached image, is the source of <Subject 2>, the secondary subject.
+Each further attached image continues the same pattern in order: <Picture N> is the source of <Subject N>, up to the final attached image.
 Do not create standalone <Picture N> lines. Cite each image only inside its subject definition, because these images define identity rather than a concrete target frame.
 Output exactly these six sections, in this order, with these headers and no other preamble:
 
 subject_definitions:
-<Subject 1> is the primary subject shown in Picture 1, with the visible identity, face, hair, body, clothing, and distinctive features.
-<Subject 2> is the secondary subject shown in Picture 2, with the visible identity, face, hair, body, clothing, and distinctive features.
-Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> shown in Picture N. Include exactly one definition per attached image and no others.
+<Subject 1> is the primary subject shown in <Picture 1>, with the visible identity, face, hair, body, clothing, and distinctive features.
+<Subject 2> is the secondary subject shown in <Picture 2>, with the visible identity, face, hair, body, clothing, and distinctive features.
+Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> shown in <Picture N>. Include exactly one definition per attached image and no others.
 
 summary:
 [reference generation] One English paragraph describing the target video and how the subjects are used. Do not introduce labels that were not defined.
 
 retention_analysis:
-<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
-<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
-Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> from Picture N. Include exactly one retention line per attached image and no others.
+<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from <Picture 1> are retained.
+<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from <Picture 2> are retained.
+Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> from <Picture N>. Include exactly one retention line per attached image and no others.
 
 detailed_description:
 One detailed English playback description, normally 350-500 words unless the user supplied a short dialogue timeline. Begin with the visual style. Then write [Shot 1] and later shots as [Shot N] At MM:SS.mmm. On first appearance, restate each subject's referenced appearance, position, and action. Describe interaction, environment, lighting, time of day, camera framing, movement, lens feel, focus, body motion, expression, and clothing or hair motion. Include user-supplied dialogue only, using (S1), (S2) and so on, one speaker id per subject, as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
@@ -217,6 +217,14 @@ def _format_ref2va_output(raw, expected_subjects=0):
         start = index + len(header) + 1
         end = positions[pos + 1][0] if pos + 1 < len(positions) else len(text)
         chunks[header] = text[start:end].strip()
+    # Official H3 labels use angle brackets: plain "Picture 1" in the label
+    # sections becomes <Picture 1>.
+    for section in ("subject_definitions", "retention_analysis"):
+        chunks[section] = re.sub(
+            r"(?<!<)\bPicture (\d+)\b(?!>)",
+            r"<Picture \1>",
+            chunks[section],
+        )
     missing = [header for header in _REF2VA_HEADERS if not chunks[header]]
     if missing:
         raise RuntimeError("Grok reference prompt has empty sections: " + ", ".join(missing))
@@ -244,6 +252,24 @@ def _format_ref2va_output(raw, expected_subjects=0):
                 f"<Subject {expected_subjects}> in both sections)."
             )
     return "\n\n".join(f"{header}:\n{chunks[header]}" for header in _REF2VA_HEADERS)
+
+
+MAX_H3_PROMPT_CHARS = 7000
+
+
+def _check_prompt_length(prompt):
+    """Warn if a prompt exceeds MiniMax H3's 7,000-character limit.
+
+    The prompt is still returned so the work is not lost; trimming a
+    structured prompt automatically would break its sections.
+    """
+    if prompt and len(prompt) > MAX_H3_PROMPT_CHARS:
+        print(
+            f"[Flamin Galah] WARNING: prompt is {len(prompt)} characters, "
+            f"over MiniMax H3's {MAX_H3_PROMPT_CHARS}-character limit. "
+            "Trim it before submitting or H3 may reject or truncate it."
+        )
+    return prompt
 
 
 class FlaminGalahGrokImageDescriber:
@@ -312,7 +338,7 @@ class FlaminGalahGrokImageDescriber:
         ordinals = ("first", "second", "third", "fourth",
                     "fifth", "sixth", "seventh", "eighth")
         picture_lines = " ".join(
-            f"The {ordinals[index]} image is Picture {index + 1}, "
+            f"The {ordinals[index]} image is <Picture {index + 1}>, "
             f"the {roles[index]} subject reference."
             for index in range(len(images))
         )
@@ -436,7 +462,12 @@ class FlaminGalahGrokImageDescriber:
         except urllib.error.URLError as e:
             raise RuntimeError(f"Could not reach Grok at {url}: {e}") from e
 
-    def generate(
+    def generate(self, *args, **kwargs):
+        result = self._generate(*args, **kwargs)
+        _check_prompt_length(result[0])
+        return result
+
+    def _generate(
         self,
         extra_description="",
         image_1=None,
