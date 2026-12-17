@@ -374,3 +374,9 @@ Flamin Galah Image Prompt Builder (Ollama or Grok) → h3_prompt
 ```text
 ... → Save Video → Flamin Galah Shutdown (trigger) → (optional)
 ```
+
+## Changelog
+
+Release history is in [CHANGELOG.md](CHANGELOG.md). Maintainers: see
+[docs/RELEASING.md](docs/RELEASING.md) for how a release is cut and
+published to the Comfy Registry.

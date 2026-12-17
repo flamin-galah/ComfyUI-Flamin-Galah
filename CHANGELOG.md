@@ -1,0 +1,110 @@
+# Changelog
+
+All notable changes to ComfyUI-Flamin-Galah are recorded here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The version in `pyproject.toml` is the source of truth; see
+[docs/RELEASING.md](docs/RELEASING.md) for how a release is cut.
+
+## [Unreleased]
+
+### Added
+
+- Release automation: a GitHub Actions workflow that publishes version
+  bumps to the Comfy Registry, a workflow that creates tagged GitHub
+  releases from this changelog, and maintainer release notes.
+
+## [1.5.0] - 2026-12-17
+
+### Added
+
+- ComfyUI progress-bar updates on all three prompt nodes, advancing with
+  each model call so a long run no longer looks like a hang.
+- A run-info stamp on the finished node (mode, image count, models used,
+  prompt length and elapsed time), also printed to the console.
+- Retry with backoff for transient Ollama and Grok failures: connection
+  errors, timeouts and HTTP 429/5xx responses are retried twice with
+  2-second then 5-second pauses. Permanent errors such as a bad API key
+  still fail immediately.
+
+## [1.4.0] - 2026-12-17
+
+### Added
+
+- Session cache for vision image descriptions, shared by all three prompt
+  nodes. Re-running after tweaking the directions reuses the descriptions
+  and only re-runs the writer; changing the vision model or temperature
+  describes the images again. The cache holds up to 64 descriptions and
+  clears when ComfyUI restarts.
+
+## [1.3.2] - 2026-12-17
+
+### Fixed
+
+- Ref2VA output now uses the official MiniMax H3 `<Picture N>` labels in
+  the subject definitions and retention analysis, normalised in code if
+  the model writes them without the angle brackets.
+
+### Added
+
+- Console warning when a generated H3 prompt exceeds MiniMax H3's
+  7,000-character limit. The prompt is still returned.
+
+## [1.3.1] - 2026-12-17
+
+### Changed
+
+- The Grok Image Prompt Builder and the Prompt Director now downsize
+  vision images to a 1024px maximum side and send them as JPEG, matching
+  the Ollama builder, instead of sending full-resolution PNGs. Uploads
+  are much smaller and faster; images already under 1024px are unchanged.
+
+## [1.3.0] - 2026-12-17
+
+### Added
+
+- Dynamic image sockets on both Image Prompt Builders, up to `image_8`.
+  A fresh node shows `image_1` and `image_2`; connecting an image reveals
+  the next socket, and disconnecting removes trailing empty sockets.
+  Existing workflows using `image_1` to `image_4` keep their links.
+- Ref2VA handling generalised beyond four subjects, up to eight
+  reference images.
+
+## [1.2.0] - 2026-12-17
+
+### Added
+
+- `unload_after_run` toggle on both Ollama nodes: when on, the models
+  used are unloaded from Ollama after the run (`keep_alive: 0`), freeing
+  VRAM for generation. Off by default.
+- Parallel image descriptions in the Ollama Image Prompt Builder, up to
+  four at a time.
+- Pre-run vision-model check: the Ollama builder fails early with a clear
+  message if the selected vision model has no vision capability or is not
+  installed.
+
+## [1.1.0] - 2026-12-17
+
+### Added
+
+- Optional `image_3` and `image_4` inputs on both Image Prompt Builders
+  (added 2026-12-16, first released in this version). One image writes
+  I2V/I2I (I2VA on Grok); two to four write Ref2VA, or a multi-subject
+  paragraph in the Ollama builder's Image to Image mode. Connected images
+  are numbered in socket order.
+- Ref2VA subject validation on both builders: every connected subject
+  must appear in the subject definitions and retention analysis, with no
+  unexpected subjects. One repair retry is attempted before the node
+  reports a clear validation error.
+
+### Fixed
+
+- Text-only T2VA output from the Ollama builder no longer carries the
+  first-frame `<Picture 1>` line, which only belongs in I2VA prompts.
+
+## [1.0.20] and earlier
+
+Releases up to 1.0.20 predate this changelog. They provided the Prompt
+Director (Ollama), the Image Prompt Builders (Ollama and Grok) with up to
+two reference images, and the Shutdown node.
