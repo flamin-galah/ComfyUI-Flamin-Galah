@@ -13,6 +13,20 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 try:
+    from . import _description_cache
+except ImportError:  # loaded as a top-level module: load the sibling file
+    import importlib.util as _ilu
+    import os as _os
+    import sys as _sys
+    _spec = _ilu.spec_from_file_location(
+        "_description_cache",
+        _os.path.join(_os.path.dirname(__file__), "_description_cache.py"),
+    )
+    _description_cache = _ilu.module_from_spec(_spec)
+    _sys.modules.setdefault("_description_cache", _description_cache)
+    _spec.loader.exec_module(_description_cache)
+
+try:
     import torch
     import numpy as np
     from PIL import Image
@@ -554,6 +568,7 @@ class FlaminGalahImageDescriber:
         temperature,
         system_prompt,
         images_b64=None,
+        cache_description=False,
     ):
         model = (ollama_model or "").strip()
         if model.startswith("(") or not model:
@@ -571,6 +586,16 @@ class FlaminGalahImageDescriber:
         used = getattr(self, "_used_ollama_models", None)
         if used is not None:
             used.add(model)
+
+        cache_key = None
+        if cache_description and images_b64:
+            cache_key = _description_cache.cache_key(
+                "ollama", model, temperature, system_prompt, user_content, *images_b64
+            )
+            cached = _description_cache.get(cache_key)
+            if cached is not None:
+                print("[Flamin Galah] Reused cached image description.")
+                return cached
 
         url = ollama_url.rstrip("/") + "/api/chat"
 
@@ -616,6 +641,8 @@ class FlaminGalahImageDescriber:
                 )
                 if not content:
                     raise ValueError("Ollama returned empty content")
+                if cache_key is not None:
+                    _description_cache.put(cache_key, content)
                 return content
         except urllib.error.URLError as e:
             raise RuntimeError(
@@ -741,6 +768,7 @@ class FlaminGalahImageDescriber:
             temperature,
             OLLAMA_VISION_SYSTEM,
             images_b64=frames_b64,
+            cache_description=True,
         )
         source_description = _normalize_single_image_references(source_description)
 
@@ -902,6 +930,7 @@ class FlaminGalahImageDescriber:
                 temperature,
                 OLLAMA_VISION_SYSTEM,
                 images_b64=[_tensor_to_base64_png(image)],
+                cache_description=True,
             )
             return _normalize_single_image_references(description)
 

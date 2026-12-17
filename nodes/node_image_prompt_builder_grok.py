@@ -12,6 +12,20 @@ import base64
 import io
 
 try:
+    from . import _description_cache
+except ImportError:  # loaded as a top-level module: load the sibling file
+    import importlib.util as _ilu
+    import os as _os
+    import sys as _sys
+    _spec = _ilu.spec_from_file_location(
+        "_description_cache",
+        _os.path.join(_os.path.dirname(__file__), "_description_cache.py"),
+    )
+    _description_cache = _ilu.module_from_spec(_spec)
+    _sys.modules.setdefault("_description_cache", _description_cache)
+    _spec.loader.exec_module(_description_cache)
+
+try:
     import torch
     import numpy as np
     from PIL import Image
@@ -406,6 +420,7 @@ class FlaminGalahGrokImageDescriber:
         user_text,
         image_data_url=None,
         image_data_urls=None,
+        cache_description=False,
     ):
         url = (grok_url or GROK_API_URL).rstrip("/")
         if not url.endswith("/chat/completions"):
@@ -414,6 +429,16 @@ class FlaminGalahGrokImageDescriber:
         urls = list(image_data_urls or [])
         if image_data_url:
             urls.insert(0, image_data_url)
+
+        cache_key = None
+        if cache_description and urls:
+            cache_key = _description_cache.cache_key(
+                "grok", model, temperature, system_prompt, user_text, *urls
+            )
+            cached = _description_cache.get(cache_key)
+            if cached is not None:
+                print("[Flamin Galah] Reused cached image description.")
+                return cached
         if urls:
             user_content = [
                 {"type": "image_url", "image_url": {"url": item, "detail": "high"}}
@@ -455,6 +480,8 @@ class FlaminGalahGrokImageDescriber:
                 ).strip()
                 if not content:
                     raise ValueError("Grok returned empty content")
+                if cache_key is not None:
+                    _description_cache.put(cache_key, content)
                 return content
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", errors="replace")
@@ -566,6 +593,7 @@ class FlaminGalahGrokImageDescriber:
                 "Be explicit. Output only the description."
             ),
             image_data_url=data_url,
+            cache_description=True,
         )
         if extra:
             description = self._call_grok(
