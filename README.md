@@ -291,7 +291,7 @@ non_diegetic_music: Sparse piano notes at a slow tempo, joined by a soft sustain
 ```
 
 
-Multi-image output (two, three or four stills on either Image Prompt Builder node) uses MiniMax H3 full-reference sections, not bracketed production headings. Character stills are cited inside `<Subject 1>` to `<Subject 4>` as connected; standalone `<Picture N>` lines are reserved for concrete frame anchors.
+Multi-image output (two, three or four stills on either Image Prompt Builder node) uses MiniMax H3 full-reference sections, not bracketed production headings. Both nodes validate that every connected subject is defined and retained, retry once with a repair prompt if one is missing or an unexpected subject appears, and fail with a clear error if the repair still does not validate. Character stills are cited inside `<Subject 1>` to `<Subject 4>` as connected; standalone `<Picture N>` lines are reserved for concrete frame anchors.
 
 ```text
 subject_definitions:

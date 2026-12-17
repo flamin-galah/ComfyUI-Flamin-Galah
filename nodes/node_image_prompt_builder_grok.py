@@ -5,6 +5,7 @@ Uses the xAI Grok API to build H3 I2VA prompts from an image or T2VA prompts fro
 
 import json
 import os
+import re
 import urllib.request
 import urllib.error
 import base64
@@ -187,9 +188,12 @@ _REF2VA_HEADERS = (
 )
 
 
-def _format_ref2va_output(raw):
+def _format_ref2va_output(raw, expected_subjects=0):
     """Keep the official six-section order and drop a model preamble."""
     text = (raw or "").strip()
+    # Normalize short subject tags to the official form before validating.
+    text = re.sub(r"<Sub\s*([1234])>", r"<Subject \1>", text, flags=re.IGNORECASE)
+    text = re.sub(r"<Subject([1234])>", r"<Subject \1>", text, flags=re.IGNORECASE)
     if not text:
         raise RuntimeError("Grok returned an empty reference-to-video prompt.")
     lowered = text.lower()
@@ -209,6 +213,29 @@ def _format_ref2va_output(raw):
     missing = [header for header in _REF2VA_HEADERS if not chunks[header]]
     if missing:
         raise RuntimeError("Grok reference prompt has empty sections: " + ", ".join(missing))
+    if expected_subjects:
+        problems = []
+        for section in ("subject_definitions", "retention_analysis"):
+            found = {int(n) for n in re.findall(r"<Subject\s+(\d+)>", chunks[section])}
+            missing_subjects = [
+                f"<Subject {index}>"
+                for index in range(1, expected_subjects + 1)
+                if index not in found
+            ]
+            unexpected = [
+                f"<Subject {index}>" for index in sorted(found) if index > expected_subjects
+            ]
+            if missing_subjects:
+                problems.append(f"{section} is missing {', '.join(missing_subjects)}")
+            if unexpected:
+                problems.append(f"{section} has unexpected {', '.join(unexpected)}")
+        if problems:
+            raise RuntimeError(
+                "Grok reference prompt failed subject validation: "
+                + "; ".join(problems)
+                + f" ({expected_subjects} connected image(s) require <Subject 1> to "
+                f"<Subject {expected_subjects}> in both sections)."
+            )
     return "\n\n".join(f"{header}:\n{chunks[header]}" for header in _REF2VA_HEADERS)
 
 
@@ -292,7 +319,32 @@ class FlaminGalahGrokImageDescriber:
             ),
             image_data_urls=[_tensor_to_data_url(image) for image in images],
         )
-        return _format_ref2va_output(raw)
+        try:
+            return _format_ref2va_output(raw, len(images))
+        except RuntimeError as error:
+            if "subject validation" not in str(error):
+                raise
+            repaired = self._call_grok(
+                key,
+                grok_url,
+                model,
+                temperature,
+                REF2VA_SYSTEM,
+                (
+                    f"{picture_lines} "
+                    f"Repair the Ref2VA prompt below. It failed validation: {error}\n\n"
+                    f"User directions:\n{directions}\n\n"
+                    f"Prompt to repair:\n{raw}\n\n"
+                    "Rewrite the complete prompt with exactly the six sections in order: "
+                    "subject_definitions, summary, retention_analysis, detailed_description, "
+                    "overall_soundscape, non_diegetic_music. "
+                    f"Define and retain every subject from <Subject 1> to <Subject {len(images)}> "
+                    "in both subject_definitions and retention_analysis, based on the attached images. "
+                    "Output only the six sections."
+                ),
+                image_data_urls=[_tensor_to_data_url(image) for image in images],
+            )
+            return _format_ref2va_output(repaired, len(images))
 
     def _resolve_key(self, api_key):
         key = (api_key or "").strip()

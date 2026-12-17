@@ -152,11 +152,11 @@ _NUMBERED_IMAGE_REFERENCE_RE = re.compile(
 )
 
 
-def _normalize_single_image_references(text):
+def _normalize_single_image_references(text, replacement="the source image"):
     """Remove invented image numbering from prose, preserving quoted visible text."""
     parts = _QUOTED_TEXT_RE.split(text or "")
     for index in range(0, len(parts), 2):
-        parts[index] = _NUMBERED_IMAGE_REFERENCE_RE.sub("the source image", parts[index])
+        parts[index] = _NUMBERED_IMAGE_REFERENCE_RE.sub(replacement, parts[index])
     return "".join(parts)
 
 
@@ -216,25 +216,37 @@ def _strip_i2v_header(description):
     return vision
 
 
-def _format_i2v_output(description, soundscape="", music=""):
-    """H3 image-to-video block: first-frame reference line and three fields."""
-    vision = _normalize_single_image_references(_strip_i2v_header(description))
+def _format_shot_output(description, soundscape="", music="", first_frame=False):
+    replacement = "the source image" if first_frame else "the scene"
+    vision = _normalize_single_image_references(_strip_i2v_header(description), replacement)
     if not vision:
-        raise RuntimeError("Ollama returned no first-frame shot description.")
+        raise RuntimeError("Ollama returned no shot description.")
     if vision.lower().startswith("[shot 1]"):
         body = "[Shot 1]" + vision[len("[Shot 1]"):]
     else:
         body = f"[Shot 1] {vision}"
-    sound = _normalize_single_image_references((soundscape or "").strip())
+    sound = _normalize_single_image_references((soundscape or "").strip(), replacement)
     if not sound:
         raise RuntimeError("Ollama returned no soundscape. Use N/A only for explicitly requested complete silence.")
     score = (music or "").strip() or "N/A"
-    return (
-        f"{I2V_FIRST_FRAME_LINE}\n\n"
+    fields = (
         f"integrated_multimodal_description: {body}\n\n"
         f"overall_soundscape: {sound}\n\n"
         f"non_diegetic_music: {score}"
     )
+    if first_frame:
+        return f"{I2V_FIRST_FRAME_LINE}\n\n{fields}"
+    return fields
+
+
+def _format_i2v_output(description, soundscape="", music=""):
+    """H3 image-to-video block: first-frame reference line and three fields."""
+    return _format_shot_output(description, soundscape, music, first_frame=True)
+
+
+def _format_t2va_output(description, soundscape="", music=""):
+    """H3 text-to-video block: three fields, no image-alignment instruction."""
+    return _format_shot_output(description, soundscape, music, first_frame=False)
 
 
 def _format_i2i_output(description):
@@ -327,7 +339,7 @@ def _clean_ref2va_raw(text):
     return text
 
 
-def _format_ref2va_output(raw):
+def _format_ref2va_output(raw, expected_subjects=0):
     text = _clean_ref2va_raw((raw or "").strip())
     if not text:
         raise RuntimeError("Ollama returned an empty reference-to-video prompt.")
@@ -352,6 +364,29 @@ def _format_ref2va_output(raw):
     missing = [header for header in _REF2VA_HEADERS if not chunks.get(header)]
     if missing:
         raise RuntimeError("Ollama reference prompt has empty sections: " + ", ".join(missing))
+    if expected_subjects:
+        problems = []
+        for section in ("subject_definitions", "retention_analysis"):
+            found = {int(n) for n in re.findall(r"<Subject\s+(\d+)>", chunks[section])}
+            missing_subjects = [
+                f"<Subject {index}>"
+                for index in range(1, expected_subjects + 1)
+                if index not in found
+            ]
+            unexpected = [
+                f"<Subject {index}>" for index in sorted(found) if index > expected_subjects
+            ]
+            if missing_subjects:
+                problems.append(f"{section} is missing {', '.join(missing_subjects)}")
+            if unexpected:
+                problems.append(f"{section} has unexpected {', '.join(unexpected)}")
+        if problems:
+            raise RuntimeError(
+                "Ollama reference prompt failed subject validation: "
+                + "; ".join(problems)
+                + f" ({expected_subjects} connected image(s) require <Subject 1> to "
+                f"<Subject {expected_subjects}> in both sections)."
+            )
     return "\n\n".join(f"{header}:\n{chunks[header]}" for header in _REF2VA_HEADERS)
 
 
@@ -687,7 +722,7 @@ class FlaminGalahImageDescriber:
             temperature,
             MUSIC_SYSTEM,
         )
-        return _format_i2v_output(description, soundscape, music) if mode == "I2V" else description
+        return _format_t2va_output(description, soundscape, music) if mode == "I2V" else description
 
     def _generate_two_images(self, mode, primary, secondary, extra, extra_block, ollama_url, vision_model, prompt_model, temperature):
         return self._generate_multiple_images(
@@ -830,7 +865,32 @@ class FlaminGalahImageDescriber:
             f"overall_soundscape:\n{(soundscape or '').strip()}\n\n"
             f"non_diegetic_music:\n{(music or 'N/A').strip()}"
         )
-        return _format_ref2va_output(assembled)
+        try:
+            return _format_ref2va_output(assembled, len(images))
+        except RuntimeError as error:
+            if "subject validation" not in str(error):
+                raise
+            repaired = self._call_ollama(
+                (
+                    f"Repair this MiniMax H3 Ref2VA prompt. It failed validation: {error}\n\n"
+                    f"Subject descriptions:\n{description_block}\n\n"
+                    f"User directions:\n{extra_block}\n\n"
+                    f"Prompt to repair:\n{assembled}\n\n"
+                    "Rewrite the complete prompt with exactly the six sections in order: "
+                    "subject_definitions, summary, retention_analysis, detailed_description, "
+                    "overall_soundscape, non_diegetic_music. "
+                    f"Define and retain every subject from <Subject 1> to <Subject {len(images)}> "
+                    "in both subject_definitions and retention_analysis, using the descriptions above. "
+                    "Keep the overall_soundscape and non_diegetic_music content unchanged. "
+                    "Output only the six sections."
+                ),
+                ollama_url,
+                prompt_model,
+                temperature,
+                "You repair MiniMax H3 Ref2VA prompts so every connected subject is defined "
+                "and retained. Output only the six sections, with no preamble or HTML.",
+            )
+            return _format_ref2va_output(repaired, len(images))
 
 
 NODE_CLASS_MAPPINGS = {
