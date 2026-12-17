@@ -8,6 +8,7 @@
   <a href="https://ollama.com/"><img src="https://img.shields.io/badge/Ollama-Local%20Models-black?style=for-the-badge" alt="Ollama local models"></a>
   <a href="https://grok.x.ai"><img src="https://img.shields.io/badge/Grok-xAI%20API-black?style=for-the-badge&logo=x&logoColor=white" alt="xAI Grok API"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Open%20Source-MIT-green?style=for-the-badge" alt="Open Source MIT"></a>
+  <a href="https://muse.ai"><img src="https://img.shields.io/badge/Built%20with-Muse-0082FB?style=for-the-badge&logo=meta&logoColor=white" alt="Built with Muse"></a>
 </p>
 
 # ComfyUI Flamin Galah
