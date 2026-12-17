@@ -27,15 +27,38 @@ Prompt nodes appear under **Add Node → prompt → Flamin Galah**. The shutdown
 
 ## Installation
 
-### Install the supplied ZIP
+### ComfyUI-Manager / Comfy Registry (recommended)
 
-1. Extract the ZIP.
-2. Place the included `ComfyUI-Flamin-Galah` folder inside `ComfyUI/custom_nodes/`.
-3. If updating an existing installation, back it up and replace that folder. **Do not keep two active copies of this pack in `custom_nodes`.**
-4. Fully restart ComfyUI, then reload its browser interface.
-5. Add the nodes from **prompt → Flamin Galah**.
+Search for **Flamin Galah** in ComfyUI-Manager and install, or from a
+terminal:
 
-The resulting layout should be:
+```bash
+comfy node install comfyui-flamin-galah
+```
+
+Then fully restart ComfyUI and add the nodes from **prompt → Flamin
+Galah** (the shutdown node is under **System**). Updates arrive through
+Manager as new versions are published to the
+[Comfy Registry](https://registry.comfy.org).
+
+### Clone the repository
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/flamin-galah/ComfyUI-Flamin-Galah.git
+```
+
+Fully restart ComfyUI, then reload its browser interface. Update later
+with `git pull` inside the cloned folder.
+
+### Manual ZIP
+
+Download the source ZIP from the
+[releases page](https://github.com/flamin-galah/ComfyUI-Flamin-Galah/releases)
+(or **Code → Download ZIP**), extract it, and place the folder inside
+`ComfyUI/custom_nodes/`, renamed to `ComfyUI-Flamin-Galah` if needed.
+
+Whichever route you use, the resulting layout should be:
 
 ```text
 ComfyUI/
@@ -46,16 +69,9 @@ ComfyUI/
         └── web/
 ```
 
-Avoid an extra nested `ComfyUI-Flamin-Galah/ComfyUI-Flamin-Galah/` folder.
-
-### Clone the upstream repository
-
-```bash
-cd ComfyUI/custom_nodes
-git clone https://github.com/flamin-galah/ComfyUI-Flamin-Galah.git
-```
-
-The upstream repository may still use earlier node titles. Use the supplied ZIP to install this renamed build.
+**Do not keep two active copies of this pack in `custom_nodes`**, and
+avoid an extra nested `ComfyUI-Flamin-Galah/ComfyUI-Flamin-Galah/`
+folder.
 
 ### Requirements
 
@@ -293,19 +309,19 @@ non_diegetic_music: Sparse piano notes at a slow tempo, joined by a soft sustain
 ```
 
 
-Multi-image output (two, three or four stills on either Image Prompt Builder node) uses MiniMax H3 full-reference sections, not bracketed production headings. Both nodes validate that every connected subject is defined and retained, retry once with a repair prompt if one is missing or an unexpected subject appears, and fail with a clear error if the repair still does not validate. Character stills are cited inside `<Subject 1>` to `<Subject 4>` as connected; standalone `<Picture N>` lines are reserved for concrete frame anchors.
+Multi-image output (two to eight stills on either Image Prompt Builder node) uses MiniMax H3 full-reference sections, not bracketed production headings. Both nodes validate that every connected subject is defined and retained, retry once with a repair prompt if one is missing or an unexpected subject appears, and fail with a clear error if the repair still does not validate. Character stills are cited inside `<Subject 1>` to `<Subject 8>` as connected; standalone `<Picture N>` lines are reserved for concrete frame anchors.
 
 ```text
 subject_definitions:
-<Subject 1> is the primary subject shown in Picture 1, with that still's face, hair, clothing, and distinctive features.
-<Subject 2> is the secondary subject shown in Picture 2, with that still's face, hair, clothing, and distinctive features.
+<Subject 1> is the primary subject shown in <Picture 1>, with that still's face, hair, clothing, and distinctive features.
+<Subject 2> is the secondary subject shown in <Picture 2>, with that still's face, hair, clothing, and distinctive features.
 
 summary:
 [reference generation] <Subject 1> and <Subject 2> meet in the requested scene while both identities stay intact.
 
 retention_analysis:
-<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
-<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
+<Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from <Picture 1> are retained.
+<Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from <Picture 2> are retained.
 
 detailed_description:
 [Shot 1] ...
@@ -365,7 +381,7 @@ Load Image → Flamin Galah Image Prompt Builder (Grok) → h3_prompt
 Load Image (primary) → image_1
 Load Image (secondary) → image_2
 Load Image (third, optional) → image_3
-Load Image (fourth, optional) → image_4
+Load Image (more, optional) → image_4 … image_8 (sockets appear as you connect)
 Flamin Galah Image Prompt Builder (Ollama or Grok) → h3_prompt
 ```
 

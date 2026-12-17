@@ -15,6 +15,12 @@ The version in `pyproject.toml` is the source of truth; see
   bumps to the Comfy Registry, a workflow that creates tagged GitHub
   releases from this changelog, and maintainer release notes.
 
+### Fixed
+
+- README installation now leads with ComfyUI-Manager / the Comfy
+  Registry instead of a supplied ZIP, and the multi-image examples
+  cover up to eight reference stills with official `<Picture N>` labels.
+
 ## [1.5.0] - 2026-12-17
 
 ### Added
