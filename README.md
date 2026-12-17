@@ -6,7 +6,7 @@
 
 **Director-style prompt building for MiniMax H3, powered by local Ollama models or the xAI Grok API.**
 
-Turn scene directions or a reference image into structured video prompts, including visual descriptions, soundscapes, and music guidance. All three nodes are geared towards **MiniMax H3**.
+Turn scene directions or reference images into structured video prompts, including visual descriptions, soundscapes, and music guidance. One image writes an I2VA first-frame prompt; two to eight images write a full-reference Ref2VA prompt with a validated `<Subject N>` per still. All three nodes are geared towards **MiniMax H3**.
 
 Every node returns one `STRING` output named **`h3_prompt`**. This pack builds prompts; it does **not** generate images or videos, install MiniMax models, or submit video-generation jobs.
 
@@ -34,6 +34,10 @@ terminal:
 ```bash
 comfy node install comfyui-flamin-galah
 ```
+
+(the `comfy` command comes from
+[comfy-cli](https://docs.comfy.org/comfy-cli/getting-started); Manager
+users don't need it.)
 
 Then fully restart ComfyUI and add the nodes from **prompt → Flamin
 Galah**. Updates arrive through
@@ -145,7 +149,7 @@ $env:XAI_API_KEY = "YOUR_XAI_API_KEY"
 
 The current dropdown contains `grok-4.7`, `grok-4.6`, `grok-4.5`, `grok-4`, and `grok-2-vision-1212`, with `grok-4.7` selected by default. This is a hard-coded list, not live account discovery. Model availability and image support depend on the provider and your account; consult the [current model catalog](https://docs.x.ai/developers/models).
 
-> **Privacy:** the Grok node uploads the first image in the batch and sends prompt text to the configured endpoint. A custom `grok_url` also receives the bearer API key. Use a trusted HTTPS endpoint, and inspect endpoint settings in workflows received from others. Provider usage charges may apply.
+> **Privacy:** the Grok node uploads every connected image (the first item of each batch, downsized to 1024px JPEG) and sends prompt text to the configured endpoint. A custom `grok_url` also receives the bearer API key. Use a trusted HTTPS endpoint, and inspect endpoint settings in workflows received from others. Provider usage charges may apply.
 
 ## Node reference
 
@@ -252,7 +256,7 @@ Uses the configured xAI-compatible API rather than Ollama.
 | `grok_model` | Model selected from the bundled list. |
 | `temperature` | Defaults to `0.2`. |
 
-A run makes **two model calls**, or **three** when extra directions are supplied. The original image is attached to the first call; later calls use text derived from the description. API failures raise errors rather than using the Prompt Director's structured fallback.
+Model calls per run, since Grok usage is billed: **Ref2VA** (two or more images) makes one call with all stills attached, plus one repair retry only if subject validation fails. **Text-only** makes three calls (shot, soundscape, music). **One image** makes three calls, or four when `extra_description` triggers the rewrite pass; the image is attached to the description call and later calls use text derived from it. API failures raise errors rather than using the Prompt Director's structured fallback.
 
 ## Prompt structure and examples
 
@@ -366,6 +370,14 @@ Load Image (third, optional) → image_3
 Load Image (more, optional) → image_4 … image_8 (sockets appear as you connect)
 Flamin Galah Image Prompt Builder (Ollama or Grok) → h3_prompt
 ```
+
+## Licence and support
+
+MIT — see [LICENSE](LICENSE). Bug reports and feature requests are
+welcome in the
+[issue tracker](https://github.com/flamin-galah/ComfyUI-Flamin-Galah/issues);
+please include your ComfyUI version, the node involved, and the console
+output or run-info line from the failed run.
 
 ## Changelog
 

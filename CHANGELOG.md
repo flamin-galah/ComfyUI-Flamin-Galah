@@ -9,6 +9,8 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-17
+
 ### Added
 
 - Release automation: a GitHub Actions workflow that publishes version
