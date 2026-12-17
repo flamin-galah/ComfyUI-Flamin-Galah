@@ -28,6 +28,12 @@ The version in `pyproject.toml` is the source of truth; see
   2-second then 5-second pauses. Permanent errors such as a bad API key
   still fail immediately.
 
+### Fixed
+
+- Registry package name restored to lowercase `comfyui-flamin-galah` to
+  match the existing Comfy Registry node ID; the capitalised name was
+  rejected as a duplicate node for the same repository.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added
