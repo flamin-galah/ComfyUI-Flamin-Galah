@@ -111,8 +111,13 @@ Do not include dialogue, singing, diegetic music, non-diegetic music, field labe
 Use N/A only when the user explicitly requests complete silence throughout the video. A quiet or static scene alone is not a silence request."""
 
 
-def _tensor_to_data_url(image_tensor):
-    """Convert ComfyUI IMAGE tensor (B,H,W,C) float 0-1 to a PNG data URL."""
+def _tensor_to_data_url(image_tensor, max_side=1024):
+    """Convert ComfyUI IMAGE tensor (B,H,W,C) float 0-1 to a JPEG data URL.
+
+    Downsized to a maximum side of 1024 px, matching the Ollama builder:
+    full-resolution PNGs are slower to upload and cost more image tokens
+    without improving the description.
+    """
     if torch is None or np is None or Image is None:
         raise RuntimeError(
             "torch / numpy / Pillow required for image input. "
@@ -131,10 +136,15 @@ def _tensor_to_data_url(image_tensor):
         img = img[..., :3]
 
     pil = Image.fromarray(img)
+    if pil.mode not in ("RGB", "L"):
+        pil = pil.convert("RGB")
+    if max(pil.size) > max_side:
+        pil = pil.copy()
+        pil.thumbnail((max_side, max_side))
     buffer = io.BytesIO()
-    pil.save(buffer, format="PNG")
+    pil.save(buffer, format="JPEG", quality=90)
     b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
-    return f"data:image/png;base64,{b64}"
+    return f"data:image/jpeg;base64,{b64}"
 
 
 def _format_shot_body(description):

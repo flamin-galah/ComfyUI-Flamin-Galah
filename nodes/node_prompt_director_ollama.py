@@ -230,8 +230,12 @@ def _unload_ollama_model(base_url, model):
         print(f"[Flamin Galah] Could not unload Ollama model '{model}': {e}")
 
 
-def _tensor_to_base64_png(image_tensor):
-    """Convert ComfyUI IMAGE tensor (B,H,W,C) float 0-1 to base64 PNG string."""
+def _tensor_to_base64_jpeg(image_tensor, max_side=1024):
+    """Convert ComfyUI IMAGE tensor (B,H,W,C) float 0-1 to base64 JPEG.
+
+    Downsized to a maximum side of 1024 px, matching the Image Prompt
+    Builder: huge frames make Ollama vision calls slow or time out.
+    """
     if torch is None or np is None or Image is None:
         raise RuntimeError(
             "torch / numpy / Pillow required for image input. "
@@ -252,8 +256,13 @@ def _tensor_to_base64_png(image_tensor):
         img = img[..., :3]
 
     pil = Image.fromarray(img)
+    if pil.mode not in ("RGB", "L"):
+        pil = pil.convert("RGB")
+    if max(pil.size) > max_side:
+        pil = pil.copy()
+        pil.thumbnail((max_side, max_side))
     buffer = io.BytesIO()
-    pil.save(buffer, format="PNG")
+    pil.save(buffer, format="JPEG", quality=90)
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
@@ -561,7 +570,7 @@ class FlaminGalahNSFWPromptGenerator:
         temperature,
     ):
         """Use a vision model to produce a detailed first-frame description."""
-        b64 = _tensor_to_base64_png(image_tensor)
+        b64 = _tensor_to_base64_jpeg(image_tensor)
 
         user_content = (
             "Describe this image in rich visual detail. "

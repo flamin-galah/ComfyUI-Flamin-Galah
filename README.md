@@ -211,7 +211,7 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 
 The enhance pass (and the lighter fallback) is instructed to establish the image's exact opening style, composition, appearance, pose, lighting, and spatial relationships before developing the requested action. Changes belong after frame 0. `overall_soundscape: N/A` is reserved for explicitly requested complete silence; a quiet or static image alone is not a silence request. Empty video descriptions or soundscapes raise an error rather than silently creating an incomplete prompt.
 
-With two or more images connected, the vision descriptions run concurrently (up to four at a time) (Ollama may still serialise them server-side depending on its parallel-request settings). Before describing, the node checks Ollama's reported model capabilities and fails early if the selected `vision_model` cannot see images. This node downsizes the image sent to vision to a maximum side of 1024 pixels and encodes it as JPEG. The Prompt Director and Grok node currently use full-resolution PNGs instead.
+With two or more images connected, the vision descriptions run concurrently (up to four at a time) (Ollama may still serialise them server-side depending on its parallel-request settings). Before describing, the node checks Ollama's reported model capabilities and fails early if the selected `vision_model` cannot see images. All three vision nodes downsize images sent to the model to a maximum side of 1024 pixels and encode them as JPEG, which keeps uploads and image-token costs down without hurting descriptions.
 
 ### Flamin Galah Image Prompt Builder (Grok)
 
