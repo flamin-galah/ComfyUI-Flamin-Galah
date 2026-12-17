@@ -6,24 +6,26 @@ Uses the xAI Grok API to build H3 I2VA prompts from an image or T2VA prompts fro
 import json
 import os
 import re
+import time
 import urllib.request
 import urllib.error
 import base64
 import io
 
 try:
-    from . import _description_cache
-except ImportError:  # loaded as a top-level module: load the sibling file
+    from . import _description_cache, _run_support
+except ImportError:  # loaded as a top-level module: load the sibling files
     import importlib.util as _ilu
     import os as _os
     import sys as _sys
-    _spec = _ilu.spec_from_file_location(
-        "_description_cache",
-        _os.path.join(_os.path.dirname(__file__), "_description_cache.py"),
-    )
-    _description_cache = _ilu.module_from_spec(_spec)
-    _sys.modules.setdefault("_description_cache", _description_cache)
-    _spec.loader.exec_module(_description_cache)
+    for _name in ("_description_cache", "_run_support"):
+        _spec = _ilu.spec_from_file_location(
+            _name, _os.path.join(_os.path.dirname(__file__), _name + ".py")
+        )
+        _module = _ilu.module_from_spec(_spec)
+        _sys.modules.setdefault(_name, _module)
+        _spec.loader.exec_module(_module)
+        globals()[_name] = _module
 
 try:
     import torch
@@ -458,31 +460,32 @@ class FlaminGalahGrokImageDescriber:
         }
 
         data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=data,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-
+        progress = getattr(self, "_progress", None)
+        if progress is not None:
+            progress.tick()
         try:
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
-                content = (
-                    result
-                    .get("choices", [{}])[0]
-                    .get("message", {})
-                    .get("content", "")
-                    or ""
-                ).strip()
-                if not content:
-                    raise ValueError("Grok returned empty content")
-                if cache_key is not None:
-                    _description_cache.put(cache_key, content)
-                return content
+            result = _run_support.post_json_with_retry(
+                url, data,
+                {
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+                180, "Grok call",
+            )
+            content = (
+                result
+                .get("choices", [{}])[0]
+                .get("message", {})
+                .get("content", "")
+                or ""
+            ).strip()
+            if not content:
+                raise ValueError("Grok returned empty content")
+            if cache_key is not None:
+                _description_cache.put(cache_key, content)
+            return content
+        except RuntimeError:
+            raise
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"Grok API HTTP {e.code}: {body}") from e
@@ -490,9 +493,23 @@ class FlaminGalahGrokImageDescriber:
             raise RuntimeError(f"Could not reach Grok at {url}: {e}") from e
 
     def generate(self, *args, **kwargs):
+        self._progress = _run_support.NodeProgress()
+        started = time.monotonic()
         result = self._generate(*args, **kwargs)
         _check_prompt_length(result[0])
-        return result
+        self._progress.finish()
+        image_count = sum(
+            1 for index in range(1, 9)
+            if kwargs.get(f"image_{index}") is not None
+            and getattr(kwargs[f"image_{index}"], "shape", (1,))[0] != 0
+        )
+        mode = "T2VA" if image_count == 0 else "I2VA" if image_count == 1 else "Ref2VA"
+        info = _run_support.format_run_info(
+            mode, image_count, [kwargs.get("grok_model") or GROK_MODELS[0]],
+            result[0], time.monotonic() - started,
+        )
+        print(f"[Flamin Galah] {info}")
+        return {"ui": {"fg_run_info": [info]}, "result": result}
 
     def _generate(
         self,

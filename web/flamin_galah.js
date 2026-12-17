@@ -311,6 +311,56 @@ function installDynamicImageSockets(node) {
     syncImageSockets(node);
 }
 
+const RUN_INFO_NODES = new Set([
+    "FlaminGalahImageDescriber",
+    "FlaminGalahGrokImageDescriber",
+    "FlaminGalahNSFWPromptGenerator",
+]);
+
+// Stamp the finished node with its run info (mode, models, length, time),
+// sent by the backend as ui.fg_run_info.
+function installRunInfo(node) {
+    if (!RUN_INFO_NODES.has(node?.comfyClass) || node._fgRunInfo) {
+        return;
+    }
+    node._fgRunInfo = true;
+    const el = document.createElement("div");
+    el.style.display = "none";
+    el.style.width = "100%";
+    el.style.boxSizing = "border-box";
+    el.style.padding = "4px 6px";
+    el.style.borderRadius = "6px";
+    el.style.background = "#2b2b2b";
+    el.style.color = "#ffd8a8";
+    el.style.font = "600 11px Segoe UI, sans-serif";
+    el.style.whiteSpace = "normal";
+    el.style.wordBreak = "break-word";
+    const dom = node.addDOMWidget("fg_run_info", "fg_run_info", el, {
+        serialize: false,
+        getMinHeight: () => (el.style.display === "none" ? 0 : 28),
+        getMaxHeight: () => (el.style.display === "none" ? 0 : 44),
+        getValue: () => el.textContent,
+        setValue() {},
+    });
+    if (dom) {
+        dom.serialize = false;
+    }
+    const onExecuted = node.onExecuted;
+    node.onExecuted = function (output) {
+        const result = onExecuted?.apply(this, arguments);
+        const info = output?.fg_run_info?.[0];
+        if (info) {
+            el.textContent = info;
+            el.style.display = "block";
+            const width = Math.max(node.size?.[0] || 0, 280);
+            const height = node.computeSize?.()?.[1] || node.size?.[1] || 240;
+            node.setSize([width, Math.max(height, 240)]);
+            node.setDirtyCanvas?.(true, true);
+        }
+        return result;
+    };
+}
+
 function apply(node) {
     if (!node?.comfyClass?.startsWith("FlaminGalah")) {
         return;
@@ -322,6 +372,7 @@ function apply(node) {
         node.setSize([Math.max(node.size?.[0] || 0, 280), Math.max(node.size?.[1] || 0, 240)]);
     }
     installDynamicImageSockets(node);
+    installRunInfo(node);
     if (node.comfyClass === "FlaminGalahNSFWPromptGenerator") {
         installPills(node, "duration_seconds", DURATION_CHOICES, {
             caption: "Duration",

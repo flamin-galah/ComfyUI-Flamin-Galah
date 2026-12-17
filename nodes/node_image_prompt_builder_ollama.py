@@ -10,21 +10,23 @@ import urllib.error
 import base64
 import io
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 try:
-    from . import _description_cache
-except ImportError:  # loaded as a top-level module: load the sibling file
+    from . import _description_cache, _run_support
+except ImportError:  # loaded as a top-level module: load the sibling files
     import importlib.util as _ilu
     import os as _os
     import sys as _sys
-    _spec = _ilu.spec_from_file_location(
-        "_description_cache",
-        _os.path.join(_os.path.dirname(__file__), "_description_cache.py"),
-    )
-    _description_cache = _ilu.module_from_spec(_spec)
-    _sys.modules.setdefault("_description_cache", _description_cache)
-    _spec.loader.exec_module(_description_cache)
+    for _name in ("_description_cache", "_run_support"):
+        _spec = _ilu.spec_from_file_location(
+            _name, _os.path.join(_os.path.dirname(__file__), _name + ".py")
+        )
+        _module = _ilu.module_from_spec(_spec)
+        _sys.modules.setdefault(_name, _module)
+        _spec.loader.exec_module(_module)
+        globals()[_name] = _module
 
 try:
     import torch
@@ -623,27 +625,26 @@ class FlaminGalahImageDescriber:
 
         data = json.dumps(payload).encode("utf-8")
 
-        req = urllib.request.Request(
-            url,
-            data=data,
-            headers={"Content-Type": "application/json"},
-            method="POST"
-        )
-
+        progress = getattr(self, "_progress", None)
+        if progress is not None:
+            progress.tick()
         try:
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
-                content = (
-                    result
-                    .get("message", {})
-                    .get("content", "")
-                    .strip()
-                )
-                if not content:
-                    raise ValueError("Ollama returned empty content")
-                if cache_key is not None:
-                    _description_cache.put(cache_key, content)
-                return content
+            result = _run_support.post_json_with_retry(
+                url, data, {"Content-Type": "application/json"}, 180, "Ollama call"
+            )
+            content = (
+                result
+                .get("message", {})
+                .get("content", "")
+                .strip()
+            )
+            if not content:
+                raise ValueError("Ollama returned empty content")
+            if cache_key is not None:
+                _description_cache.put(cache_key, content)
+            return content
+        except RuntimeError:
+            raise
         except urllib.error.URLError as e:
             raise RuntimeError(
                 f"Could not reach Ollama at {ollama_url}. Is Ollama running? Error: {e}"
@@ -672,15 +673,37 @@ class FlaminGalahImageDescriber:
         unload_after_run=False,
     ):
         self._used_ollama_models = set()
+        self._progress = _run_support.NodeProgress()
+        started = time.monotonic()
         try:
             result = self._generate(
                 output_mode, extra_description, image_1, image_2, image_3, image_4,
                 image_5, image_6, image_7, image_8,
                 ollama_url, vision_model, prompt_model, enhance_model, temperature, lora_tag,
             )
-            if (output_mode or "").strip().lower() not in ("i2i", "image to image", "t2i", "t2t"):
+            is_i2i = (output_mode or "").strip().lower() in ("i2i", "image to image", "t2i", "t2t")
+            if not is_i2i:
                 _check_prompt_length(result[0])
-            return result
+            self._progress.finish()
+            image_count = sum(
+                1 for image in (image_1, image_2, image_3, image_4,
+                                image_5, image_6, image_7, image_8)
+                if _present_image(image) is not None
+            )
+            if is_i2i:
+                mode = "I2I" if image_count else "T2I"
+            elif image_count == 0:
+                mode = "T2VA"
+            elif image_count == 1:
+                mode = "I2VA"
+            else:
+                mode = "Ref2VA"
+            info = _run_support.format_run_info(
+                mode, image_count, sorted(self._used_ollama_models),
+                result[0], time.monotonic() - started,
+            )
+            print(f"[Flamin Galah] {info}")
+            return {"ui": {"fg_run_info": [info]}, "result": result}
         finally:
             if unload_after_run:
                 for model in sorted(self._used_ollama_models):
