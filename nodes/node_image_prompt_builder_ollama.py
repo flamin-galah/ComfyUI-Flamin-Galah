@@ -333,20 +333,18 @@ If the user supplies spoken lines or lyrics, include them. Do not invent dialogu
 Output only the shot paragraph. No field labels, alignment instruction, lists, soundscape, music, or preamble."""
 
 
-REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from two, three or four reference images.
+REF2VA_SYSTEM = """You write a MiniMax H3 full-reference (Ref2VA) prompt from multiple reference images. The exact number of attached images is given in the user message.
 The images are character or subject references, not first and last frames.
 Picture 1, the first attached image, is the source of <Subject 1>, the primary subject.
 Picture 2, the second attached image, is the source of <Subject 2>, the secondary subject.
-Picture 3, the third attached image when present, is the source of <Subject 3>, the third subject.
-Picture 4, the fourth attached image when present, is the source of <Subject 4>, the fourth subject.
+Each further attached image continues the same pattern in order: Picture N is the source of <Subject N>, up to the final attached image.
 Do not create standalone <Picture N> lines. Cite each image only inside its subject definition.
 Output exactly these six sections, in this order, with these headers and no other preamble:
 
 subject_definitions:
 <Subject 1> is the primary subject shown in Picture 1, with the visible identity, face, hair, body, clothing, and distinctive features.
 <Subject 2> is the secondary subject shown in Picture 2, with the visible identity, face, hair, body, clothing, and distinctive features.
-<Subject 3> is the third subject shown in Picture 3, with the visible identity, face, hair, body, clothing, and distinctive features. (Include this line only when a third image is attached.)
-<Subject 4> is the fourth subject shown in Picture 4, with the visible identity, face, hair, body, clothing, and distinctive features. (Include this line only when a fourth image is attached.)
+Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> shown in Picture N. Include exactly one definition per attached image and no others.
 
 summary:
 [reference generation] One English paragraph describing the target video and how the subjects are used.
@@ -354,11 +352,10 @@ summary:
 retention_analysis:
 <Subject 1> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 1 are retained.
 <Subject 2> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 2 are retained.
-<Subject 3> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 3 are retained. (Include this line only when a third image is attached.)
-<Subject 4> (appears in [Shot 1]): fully_preserved - identity, facial features, clothing, and visual characteristics from Picture 4 are retained. (Include this line only when a fourth image is attached.)
+Continue the same pattern with one line for every remaining attached image, up to the final <Subject N> from Picture N. Include exactly one retention line per attached image and no others.
 
 detailed_description:
-One detailed English playback description. Begin with the visual style. Then write [Shot 1]. On first appearance, restate each subject's referenced appearance, position, and action. Include user-supplied dialogue only, using (S1), (S2), (S3) and (S4) as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
+One detailed English playback description. Begin with the visual style. Then write [Shot 1]. On first appearance, restate each subject's referenced appearance, position, and action. Include user-supplied dialogue only, using (S1), (S2) and so on, one speaker id per subject, as needed and <d>[English] verbatim line.</d>. Do not invent dialogue.
 
 overall_soundscape:
 1-4 English sentences of ambient sound, physical action sounds, and non-verbal human sounds. No dialogue or music. Use N/A only if the user explicitly requests complete silence.
@@ -399,8 +396,8 @@ def _clean_ref2va_raw(text):
     text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
     text = re.sub(r"</?(?:div|span|p|b|i|strong|em|html|body)(?:\s[^>]*)?>", "", text, flags=re.IGNORECASE)
     # Normalize short subject tags to the official form
-    text = re.sub(r"<Sub\s*([1234])>", r"<Subject \1>", text, flags=re.IGNORECASE)
-    text = re.sub(r"<Subject([1234])>", r"<Subject \1>", text, flags=re.IGNORECASE)
+    text = re.sub(r"<Sub\s*(\d+)>", r"<Subject \1>", text, flags=re.IGNORECASE)
+    text = re.sub(r"<Subject(\d+)>", r"<Subject \1>", text, flags=re.IGNORECASE)
     # Collapse repeated headers inside music/soundscape content
     text = re.sub(r"(overall_soundscape:\s*)+", "overall_soundscape:\n", text, flags=re.IGNORECASE)
     text = re.sub(r"(non_diegetic_music:\s*)+", "non_diegetic_music:\n", text, flags=re.IGNORECASE)
@@ -479,6 +476,10 @@ class FlaminGalahImageDescriber:
                 "image_2": ("IMAGE",),
                 "image_3": ("IMAGE",),
                 "image_4": ("IMAGE",),
+                "image_5": ("IMAGE",),
+                "image_6": ("IMAGE",),
+                "image_7": ("IMAGE",),
+                "image_8": ("IMAGE",),
                 "ollama_url": ("STRING", {
                     "default": "http://localhost:11434"
                 }),
@@ -514,8 +515,8 @@ class FlaminGalahImageDescriber:
 
     DESCRIPTION = (
         "Flamin Galah Image Prompt Builder (Ollama) – "
-        "local Ollama only. Runs with any combination of image_1, image_2, image_3 and image_4, or none. "
-        "One image writes I2V or I2I. Two, three or four images write Ref2VA, or a multi-subject I2I paragraph. "
+        "local Ollama only. Image sockets appear as you connect them, up to image_8; any combination, or none. "
+        "One image writes I2V or I2I. Two or more images write Ref2VA, or a multi-subject I2I paragraph. "
         "No image writes T2VA, or a plain paragraph, from extra_description."
     )
 
@@ -605,6 +606,10 @@ class FlaminGalahImageDescriber:
         image_2=None,
         image_3=None,
         image_4=None,
+        image_5=None,
+        image_6=None,
+        image_7=None,
+        image_8=None,
         ollama_url="http://localhost:11434",
         vision_model="",
         prompt_model="",
@@ -617,6 +622,7 @@ class FlaminGalahImageDescriber:
         try:
             return self._generate(
                 output_mode, extra_description, image_1, image_2, image_3, image_4,
+                image_5, image_6, image_7, image_8,
                 ollama_url, vision_model, prompt_model, enhance_model, temperature, lora_tag,
             )
         finally:
@@ -632,6 +638,10 @@ class FlaminGalahImageDescriber:
         image_2=None,
         image_3=None,
         image_4=None,
+        image_5=None,
+        image_6=None,
+        image_7=None,
+        image_8=None,
         ollama_url="http://localhost:11434",
         vision_model="",
         prompt_model="",
@@ -660,6 +670,10 @@ class FlaminGalahImageDescriber:
                 _present_image(image_2),
                 _present_image(image_3),
                 _present_image(image_4),
+                _present_image(image_5),
+                _present_image(image_6),
+                _present_image(image_7),
+                _present_image(image_8),
             )
             if image is not None
         ]
@@ -670,7 +684,7 @@ class FlaminGalahImageDescriber:
         if not images:
             if not extra:
                 raise RuntimeError(
-                    "Connect image_1, image_2, image_3, image_4, or any combination of them, "
+                    "Connect one or more of image_1 to image_8, "
                     "or enter scene directions in extra_description."
                 )
             output = self._generate_text_only(
@@ -839,10 +853,12 @@ class FlaminGalahImageDescriber:
         # Describe each image with the vision model, then write with the (text-only) prompt model.
         # Sending images directly to a non-vision prompt model causes Ollama HTTP 400.
         # Connected images are numbered in socket order: the first connected image is
-        # Picture 1 / <Subject 1>, the second Picture 2 / <Subject 2>, the third
-        # Picture 3 / <Subject 3>, the fourth Picture 4 / <Subject 4>.
-        roles = ("primary", "secondary", "third", "fourth")
-        count_word = {2: "two", 3: "three", 4: "four"}[len(images)]
+        # Picture 1 / <Subject 1>, the second Picture 2 / <Subject 2>, and so on
+        # up to Picture 8 / <Subject 8>.
+        roles = ("primary", "secondary", "third", "fourth",
+                 "fifth", "sixth", "seventh", "eighth")
+        count_word = {2: "two", 3: "three", 4: "four", 5: "five",
+                      6: "six", 7: "seven", 8: "eight"}[len(images)]
 
         def describe(image):
             description = self._call_ollama(

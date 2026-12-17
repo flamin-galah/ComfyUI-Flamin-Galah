@@ -19,8 +19,8 @@ Prompt nodes appear under **Add Node → prompt → Flamin Galah**. The shutdown
 | Node | Input workflow | Provider | Output |
 | --- | --- | --- | --- |
 | **Flamin Galah Prompt Director (Ollama)** | Scene fields; optional first-frame image | Ollama | H3-style T2VA or I2VA prompt |
-| **Flamin Galah Image Prompt Builder (Ollama)** | Optional `image_1`, `image_2`, `image_3` and `image_4`, plus scene directions | Ollama | I2V or I2I from one image, Ref2VA from two, three or four, or T2VA with no image |
-| **Flamin Galah Image Prompt Builder (Grok)** | Optional `image_1`, `image_2`, `image_3` and `image_4`, plus scene directions | xAI Grok API | I2VA from one image, Ref2VA from two, three or four, or T2VA with no image |
+| **Flamin Galah Image Prompt Builder (Ollama)** | Dynamic image sockets up to `image_8`, plus scene directions | Ollama | I2V or I2I from one image, Ref2VA from two or more, or T2VA with no image |
+| **Flamin Galah Image Prompt Builder (Grok)** | Dynamic image sockets up to `image_8`, plus scene directions | xAI Grok API | I2VA from one image, Ref2VA from two or more, or T2VA with no image |
 | **Flamin Galah Shutdown** | Pass-through trigger; enabled toggle; action; delay | Local (Windows) | Pass-through trigger (optional shutdown/reboot) |
 
 **T2VA** means the pack's text-to-video-with-audio prompt mode. **I2VA** means its image-to-video-with-audio prompt mode. These labels describe prompt text, not generation performed by the nodes.
@@ -186,7 +186,7 @@ If the writer fails, this node returns a structured text fallback and logs the f
 
 Starts from still images and uses separate Ollama vision and writing passes. It does not accept video input.
 
-1. The vision model describes each connected image (first item of each batch, downsized to a max side of 1024 px and encoded as JPEG). With one image connected, that still is the first frame. With two, three or four connected, the stills are subject references — Picture 1 to Picture 4 in socket order — and **Image to Video** mode writes a six-section Ref2VA prompt with `<Subject 1>` to `<Subject 4>` as connected; **Image to Image** mode writes a multi-subject paragraph instead. With no image connected, `extra_description` alone drives a text-only prompt.
+1. The vision model describes each connected image (first item of each batch, downsized to a max side of 1024 px and encoded as JPEG). With one image connected, that still is the first frame. With two or more connected (sockets appear as you connect them, up to `image_8`), the stills are subject references — Picture 1 onwards in socket order — and **Image to Video** mode writes a six-section Ref2VA prompt with one `<Subject N>` per connected image; **Image to Image** mode writes a multi-subject paragraph instead. With no image connected, `extra_description` alone drives a text-only prompt.
 2. **Grok-style enhance pass** (Image to Video with a non-empty `extra_description`): a dedicated writer call rewrites the description into a stronger `[Shot 1]` paragraph. It locks the source identity, clothing, style, lighting, and composition at 0.00 seconds, then develops every user request only as action and camera that continues after the first frame. It will not turn an illustration or stylized image into live-action. If `extra_description` is empty, a lighter continuation writer is used instead.
 3. In **Image to Video** mode, separate calls then write the soundscape and non-diegetic music. **Image to Image** mode skips those calls and returns a plain paragraph.
 
@@ -195,7 +195,7 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 | `image_1` | Optional `IMAGE`. Alone, the first-frame still. With other images, the Picture 1 subject source. Only batch item 0 is used. |
 | `image_2` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. Only batch item 0 is used. |
 | `image_3` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. Only batch item 0 is used. |
-| `image_4` | Optional `IMAGE`. Alone, the first-frame still. With `image_1`, `image_2` and `image_3`, the Picture 4 / `<Subject 4>` source. Only batch item 0 is used. |
+| `image_4` … `image_8` | Optional `IMAGE` sockets that appear as you connect images (one spare socket is always shown, up to `image_8`). Alone, a still is the first frame; with other images, each is the next subject source in socket order. Only batch item 0 is used. |
 | `output_mode` | `Image to Video` or `Image to Image`. |
 | `extra_description` | Additional action, camera direction, or continuation; empty by default. |
 | `vision_model` | Vision-capable Ollama model. |
@@ -211,7 +211,7 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 
 The enhance pass (and the lighter fallback) is instructed to establish the image's exact opening style, composition, appearance, pose, lighting, and spatial relationships before developing the requested action. Changes belong after frame 0. `overall_soundscape: N/A` is reserved for explicitly requested complete silence; a quiet or static image alone is not a silence request. Empty video descriptions or soundscapes raise an error rather than silently creating an incomplete prompt.
 
-With two to four images connected, the vision descriptions run concurrently (Ollama may still serialise them server-side depending on its parallel-request settings). Before describing, the node checks Ollama's reported model capabilities and fails early if the selected `vision_model` cannot see images. This node downsizes the image sent to vision to a maximum side of 1024 pixels and encodes it as JPEG. The Prompt Director and Grok node currently use full-resolution PNGs instead.
+With two or more images connected, the vision descriptions run concurrently (up to four at a time) (Ollama may still serialise them server-side depending on its parallel-request settings). Before describing, the node checks Ollama's reported model capabilities and fails early if the selected `vision_model` cannot see images. This node downsizes the image sent to vision to a maximum side of 1024 pixels and encodes it as JPEG. The Prompt Director and Grok node currently use full-resolution PNGs instead.
 
 ### Flamin Galah Image Prompt Builder (Grok)
 
@@ -219,18 +219,18 @@ With two to four images connected, the vision descriptions run concurrently (Oll
 
 Uses the configured xAI-compatible API rather than Ollama.
 
-1. With one of `image_1`, `image_2`, `image_3` or `image_4` connected, describes that still, then rewrites it when `extra_description` is non-empty.
-2. With two, three or four images connected, writes an official H3 full-reference prompt. The stills are subject references — Picture 1 to Picture 4 in socket order, with `<Subject 3>` and `<Subject 4>` for the third and fourth — not first and last frames.
+1. With one image connected, describes that still, then rewrites it when `extra_description` is non-empty.
+2. With two or more images connected (sockets appear as you connect them, up to `image_8`), writes an official H3 full-reference prompt. The stills are subject references — Picture 1 onwards in socket order, with one `<Subject N>` per image — not first and last frames.
 3. With no image, writes a T2VA shot from `extra_description`. Text-only mode requires that field.
 4. One-image and text-only paths generate a soundscape and a non-diegetic music line. Music is `N/A` only when the user asks for no music.
-5. Returns an I2VA block for one image, a six-section Ref2VA block for two, three or four images, or a T2VA block when no image is connected.
+5. Returns an I2VA block for one image, a six-section Ref2VA block for two or more images, or a T2VA block when no image is connected.
 
 | Input | Purpose |
 | --- | --- |
 | `image_1` | Optional `IMAGE`. Alone, an I2VA still. With other images, the Picture 1 subject source. Only batch item 0 is used. |
 | `image_2` | Optional `IMAGE`. Alone, an I2VA still. With other images, the next subject source in socket order. Only batch item 0 is used. |
 | `image_3` | Optional `IMAGE`. Alone, an I2VA still. With other images, the next subject source in socket order. Only batch item 0 is used. |
-| `image_4` | Optional `IMAGE`. Alone, an I2VA still. With `image_1`, `image_2` and `image_3`, the Picture 4 / `<Subject 4>` source. Only batch item 0 is used. |
+| `image_4` … `image_8` | Optional `IMAGE` sockets that appear as you connect images (one spare socket is always shown, up to `image_8`). Alone, a still is an I2VA frame; with other images, each is the next subject source in socket order. Only batch item 0 is used. |
 | `extra_description` | Additional action, camera direction, or continuation; empty by default. |
 | `api_key` | Optional widget key; otherwise resolved from the environment. |
 | `grok_url` | API endpoint; use only a trusted destination. |

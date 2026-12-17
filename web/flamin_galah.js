@@ -234,6 +234,83 @@ function addLogo(node) {
     }
 }
 
+const IMAGE_BUILDERS = new Set([
+    "FlaminGalahImageDescriber",
+    "FlaminGalahGrokImageDescriber",
+]);
+const MAX_IMAGE_SOCKETS = 8;
+
+// Autogrow-style image sockets without a V3 schema migration: the backend
+// declares image_1..image_8, and the frontend keeps one spare socket visible
+// beyond the highest connected one (minimum image_1 + image_2), removing
+// trailing unconnected sockets. Connected sockets are never removed, and
+// saved workflows keep their existing image_1..image_4 links.
+function syncImageSockets(node) {
+    if (!IMAGE_BUILDERS.has(node?.comfyClass) || !Array.isArray(node.inputs)) {
+        return;
+    }
+    let highestConnected = 0;
+    for (const input of node.inputs) {
+        const match = /^image_(\d+)$/.exec(input.name || "");
+        if (match && input.link != null) {
+            highestConnected = Math.max(highestConnected, Number(match[1]));
+        }
+    }
+    const visible = Math.min(
+        MAX_IMAGE_SOCKETS,
+        Math.max(2, highestConnected + 1),
+    );
+    let changed = false;
+    for (let i = 1; i <= visible; i++) {
+        if (!node.inputs.some((input) => input.name === `image_${i}`)) {
+            node.addInput(`image_${i}`, "IMAGE");
+            changed = true;
+        }
+    }
+    for (let i = MAX_IMAGE_SOCKETS; i > visible; i--) {
+        const index = node.inputs.findIndex(
+            (input) => input.name === `image_${i}` && input.link == null,
+        );
+        if (index >= 0) {
+            node.removeInput(index);
+            changed = true;
+        }
+    }
+    // Keep image sockets in numeric order.
+    const before = node.inputs.map((input) => input.name).join(",");
+    node.inputs.sort((a, b) => {
+        const ma = /^image_(\d+)$/.exec(a.name || "");
+        const mb = /^image_(\d+)$/.exec(b.name || "");
+        if (ma && mb) return Number(ma[1]) - Number(mb[1]);
+        return 0;
+    });
+    if (node.inputs.map((input) => input.name).join(",") !== before) {
+        changed = true;
+    }
+    if (changed) {
+        const width = Math.max(node.size?.[0] || 0, 280);
+        const height = node.computeSize?.()?.[1] || node.size?.[1] || 240;
+        node.setSize([width, Math.max(height, 240)]);
+        node.setDirtyCanvas?.(true, true);
+    }
+}
+
+function installDynamicImageSockets(node) {
+    if (!IMAGE_BUILDERS.has(node?.comfyClass) || node._fgDynamicSockets) {
+        syncImageSockets(node);
+        return;
+    }
+    node._fgDynamicSockets = true;
+    const onConnectionsChange = node.onConnectionsChange;
+    node.onConnectionsChange = function () {
+        const result = onConnectionsChange?.apply(this, arguments);
+        // Link state settles after this callback; sync on the next tick.
+        setTimeout(() => syncImageSockets(node), 0);
+        return result;
+    };
+    syncImageSockets(node);
+}
+
 function apply(node) {
     if (!node?.comfyClass?.startsWith("FlaminGalah")) {
         return;
@@ -244,6 +321,7 @@ function apply(node) {
         installPills(node, "output_mode", OUTPUT_CHOICES);
         node.setSize([Math.max(node.size?.[0] || 0, 280), Math.max(node.size?.[1] || 0, 240)]);
     }
+    installDynamicImageSockets(node);
     if (node.comfyClass === "FlaminGalahNSFWPromptGenerator") {
         installPills(node, "duration_seconds", DURATION_CHOICES, {
             caption: "Duration",
