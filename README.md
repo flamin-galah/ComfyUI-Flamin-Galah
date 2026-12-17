@@ -174,6 +174,7 @@ The duration pills offer **4, 5, 6, 7, 8, 9, 10, 12, and 15 seconds**. Any durat
 | `temperature` | Generation temperature; defaults to `0.7`. |
 | `negative_notes` | Guidance supplied to the writer, not a separate output field. |
 | `lora_tags` | Appends a `LoRA tag:` section after the prompt when populated. |
+| `unload_after_run` | When on, unloads the Ollama model(s) used by the run (`keep_alive: 0`) so their VRAM is freed for generation. Default off. |
 
 The writer is instructed to preserve the reference image, describe camera motion, separate visuals from audio, and avoid inventing dialogue. These are model instructions, not a guarantee that every response satisfies every rule.
 
@@ -202,6 +203,7 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 | `temperature` | Defaults to `0.2`. |
 | `ollama_url` | Defaults to `http://localhost:11434`. |
 | `lora_tag` | Optional text appended as a `LoRA tag:` section. |
+| `unload_after_run` | When on, unloads the Ollama model(s) used by the run (`keep_alive: 0`) so their VRAM is freed for generation. Default off. |
 
 **Image to Video output:** starts with `For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.`, followed by one blank line and the three H3 fields. The formatter adds the reference line and a `[Shot 1]` prefix. It does not inject a live-action style. `non_diegetic_music` is written from the shot unless the user asks for no music.
 
@@ -209,7 +211,7 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 
 The enhance pass (and the lighter fallback) is instructed to establish the image's exact opening style, composition, appearance, pose, lighting, and spatial relationships before developing the requested action. Changes belong after frame 0. `overall_soundscape: N/A` is reserved for explicitly requested complete silence; a quiet or static image alone is not a silence request. Empty video descriptions or soundscapes raise an error rather than silently creating an incomplete prompt.
 
-This node downsizes the image sent to vision to a maximum side of 1024 pixels and encodes it as JPEG. The Prompt Director and Grok node currently use full-resolution PNGs instead.
+With two to four images connected, the vision descriptions run concurrently (Ollama may still serialise them server-side depending on its parallel-request settings). Before describing, the node checks Ollama's reported model capabilities and fails early if the selected `vision_model` cannot see images. This node downsizes the image sent to vision to a maximum side of 1024 pixels and encodes it as JPEG. The Prompt Director and Grok node currently use full-resolution PNGs instead.
 
 ### Flamin Galah Image Prompt Builder (Grok)
 

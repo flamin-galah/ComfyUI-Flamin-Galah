@@ -163,6 +163,73 @@ def _get_ollama_models(base_url="http://localhost:11434", timeout=2.0):
         return fallback
 
 
+def _resolve_ollama_model(base_url, model):
+    """Resolve a placeholder/empty model selection to the first installed model."""
+    model = (model or "").strip()
+    if model and not model.startswith("("):
+        return model
+    names = [n for n in _get_ollama_models(base_url) if n and not n.startswith("(")]
+    return names[0] if names else ""
+
+
+def _check_vision_model(base_url, model):
+    """Fail early if the selected model cannot see images.
+
+    Only blocks when Ollama positively reports the model's capabilities and
+    vision is not among them; older Ollama versions that do not report
+    capabilities, and connection problems, are left for the main call to
+    surface.
+    """
+    model = _resolve_ollama_model(base_url, model)
+    if not model:
+        return
+    url = base_url.rstrip("/") + "/api/show"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"model": model}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise RuntimeError(
+                f"Ollama model '{model}' is not installed. "
+                f"Run: ollama pull {model}"
+            ) from e
+        return
+    except Exception:
+        return
+    capabilities = data.get("capabilities")
+    if capabilities and "vision" not in capabilities:
+        raise RuntimeError(
+            f"Ollama model '{model}' does not report vision capability "
+            f"(capabilities: {', '.join(capabilities)}). Choose a vision-capable "
+            "model for vision_model, e.g. gemma4:e4b, qwen2.5vl or llava."
+        )
+
+
+def _unload_ollama_model(base_url, model):
+    """Ask Ollama to unload a model so its VRAM is freed for generation."""
+    if not model:
+        return
+    url = base_url.rstrip("/") + "/api/generate"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"model": model, "prompt": "", "stream": False, "keep_alive": 0}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            resp.read()
+        print(f"[Flamin Galah] Unloaded Ollama model '{model}'.")
+    except Exception as e:
+        print(f"[Flamin Galah] Could not unload Ollama model '{model}': {e}")
+
+
 def _tensor_to_base64_png(image_tensor):
     """Convert ComfyUI IMAGE tensor (B,H,W,C) float 0-1 to base64 PNG string."""
     if torch is None or np is None or Image is None:
@@ -364,6 +431,11 @@ class FlaminGalahNSFWPromptGenerator:
                     "multiline": True,
                     "default": ""
                 }),
+
+                "unload_after_run": ("BOOLEAN", {
+                    "default": False,
+                    "tooltip": "Unload the Ollama model(s) after the run to free VRAM for generation."
+                }),
             }
         }
 
@@ -403,6 +475,10 @@ class FlaminGalahNSFWPromptGenerator:
                 "pull a model (e.g. ollama pull s1gnature/gemma4-uncensored-mtp:e4b-q4_k_m), "
                 "then restart ComfyUI."
             )
+
+        used = getattr(self, "_used_ollama_models", None)
+        if used is not None:
+            used.add(ollama_model)
 
         url = ollama_url.rstrip("/") + "/api/chat"
 
@@ -855,6 +931,44 @@ class FlaminGalahNSFWPromptGenerator:
         ollama_url="http://localhost:11434",
         temperature=0.7,
         negative_notes="",
+        lora_tags="",
+        unload_after_run=False
+    ):
+        self._used_ollama_models = set()
+        try:
+            return self._generate(
+                extra_description, camera, style, lighting, duration_seconds,
+                include_dialogue, dialogue_speaker, dialogue, dialogue_language,
+                soundscape, music, extra_details, ollama_model,
+                image=image, vision_model=vision_model, ollama_url=ollama_url,
+                temperature=temperature, negative_notes=negative_notes,
+                lora_tags=lora_tags,
+            )
+        finally:
+            if unload_after_run:
+                for model in sorted(self._used_ollama_models):
+                    _unload_ollama_model(ollama_url, model)
+
+    def _generate(
+        self,
+        extra_description,
+        camera,
+        style,
+        lighting,
+        duration_seconds,
+        include_dialogue,
+        dialogue_speaker,
+        dialogue,
+        dialogue_language,
+        soundscape,
+        music,
+        extra_details,
+        ollama_model,
+        image=None,
+        vision_model=None,
+        ollama_url="http://localhost:11434",
+        temperature=0.7,
+        negative_notes="",
         lora_tags=""
     ):
 
@@ -870,6 +984,7 @@ class FlaminGalahNSFWPromptGenerator:
 
         if is_i2va:
             try:
+                _check_vision_model(ollama_url, vision_model)
                 image_description = self._describe_image(
                     image,
                     ollama_url,

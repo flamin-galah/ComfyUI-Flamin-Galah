@@ -10,6 +10,7 @@ import urllib.error
 import base64
 import io
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 try:
     import torch
@@ -81,6 +82,73 @@ def _get_ollama_models(base_url="http://localhost:11434", timeout=2.0):
 
     except Exception:
         return fallback
+
+
+def _resolve_ollama_model(base_url, model):
+    """Resolve a placeholder/empty model selection to the first installed model."""
+    model = (model or "").strip()
+    if model and not model.startswith("("):
+        return model
+    names = [n for n in _get_ollama_models(base_url) if n and not n.startswith("(")]
+    return names[0] if names else ""
+
+
+def _check_vision_model(base_url, model):
+    """Fail early if the selected model cannot see images.
+
+    Only blocks when Ollama positively reports the model's capabilities and
+    vision is not among them; older Ollama versions that do not report
+    capabilities, and connection problems, are left for the main call to
+    surface.
+    """
+    model = _resolve_ollama_model(base_url, model)
+    if not model:
+        return
+    url = base_url.rstrip("/") + "/api/show"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"model": model}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise RuntimeError(
+                f"Ollama model '{model}' is not installed. "
+                f"Run: ollama pull {model}"
+            ) from e
+        return
+    except Exception:
+        return
+    capabilities = data.get("capabilities")
+    if capabilities and "vision" not in capabilities:
+        raise RuntimeError(
+            f"Ollama model '{model}' does not report vision capability "
+            f"(capabilities: {', '.join(capabilities)}). Choose a vision-capable "
+            "model for vision_model, e.g. gemma4:e4b, qwen2.5vl or llava."
+        )
+
+
+def _unload_ollama_model(base_url, model):
+    """Ask Ollama to unload a model so its VRAM is freed for generation."""
+    if not model:
+        return
+    url = base_url.rstrip("/") + "/api/generate"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"model": model, "prompt": "", "stream": False, "keep_alive": 0}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            resp.read()
+        print(f"[Flamin Galah] Unloaded Ollama model '{model}'.")
+    except Exception as e:
+        print(f"[Flamin Galah] Could not unload Ollama model '{model}': {e}")
 
 
 def _pil_to_base64_png(pil, max_side=1024):
@@ -430,6 +498,10 @@ class FlaminGalahImageDescriber:
                     "default": "",
                     "multiline": False
                 }),
+                "unload_after_run": ("BOOLEAN", {
+                    "default": False,
+                    "tooltip": "Unload the Ollama model(s) after the run to free VRAM for generation."
+                }),
             }
         }
 
@@ -468,6 +540,10 @@ class FlaminGalahImageDescriber:
                     "Start Ollama and run: ollama pull gemma4:e4b   (or: ollama pull qwen2.5vl / llava)"
                 )
             model = names[0]
+
+        used = getattr(self, "_used_ollama_models", None)
+        if used is not None:
+            used.add(model)
 
         url = ollama_url.rstrip("/") + "/api/chat"
 
@@ -535,6 +611,33 @@ class FlaminGalahImageDescriber:
         enhance_model="",
         temperature=0.2,
         lora_tag="",
+        unload_after_run=False,
+    ):
+        self._used_ollama_models = set()
+        try:
+            return self._generate(
+                output_mode, extra_description, image_1, image_2, image_3, image_4,
+                ollama_url, vision_model, prompt_model, enhance_model, temperature, lora_tag,
+            )
+        finally:
+            if unload_after_run:
+                for model in sorted(self._used_ollama_models):
+                    _unload_ollama_model(ollama_url, model)
+
+    def _generate(
+        self,
+        output_mode="Image to Video",
+        extra_description="",
+        image_1=None,
+        image_2=None,
+        image_3=None,
+        image_4=None,
+        ollama_url="http://localhost:11434",
+        vision_model="",
+        prompt_model="",
+        enhance_model="",
+        temperature=0.2,
+        lora_tag="",
     ):
         if not prompt_model and enhance_model:
             prompt_model = enhance_model
@@ -560,6 +663,9 @@ class FlaminGalahImageDescriber:
             )
             if image is not None
         ]
+
+        if images:
+            _check_vision_model(ollama_url, vision_model)
 
         if not images:
             if not extra:
@@ -738,8 +844,7 @@ class FlaminGalahImageDescriber:
         roles = ("primary", "secondary", "third", "fourth")
         count_word = {2: "two", 3: "three", 4: "four"}[len(images)]
 
-        descriptions = []
-        for image in images:
+        def describe(image):
             description = self._call_ollama(
                 (
                     "Describe this image in rich visual detail. "
@@ -753,7 +858,12 @@ class FlaminGalahImageDescriber:
                 OLLAMA_VISION_SYSTEM,
                 images_b64=[_tensor_to_base64_png(image)],
             )
-            descriptions.append(_normalize_single_image_references(description))
+            return _normalize_single_image_references(description)
+
+        # Describe concurrently; Ollama may still serialise server-side
+        # depending on its parallel-request settings. Order is preserved.
+        with ThreadPoolExecutor(max_workers=min(len(images), 4)) as pool:
+            descriptions = list(pool.map(describe, images))
 
         description_block = "\n\n".join(
             f"Picture {index} ({roles[index - 1]}) description:\n{description}"
