@@ -9,6 +9,10 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+### Added
+
+- README badge row (release, ComfyUI, Ollama, Grok, MIT).
+
 ## [2.0.0] - 2026-12-17
 
 ### Added

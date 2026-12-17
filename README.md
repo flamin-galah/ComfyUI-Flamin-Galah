@@ -2,6 +2,14 @@
   <img src="docs/banner.png" alt="Flamin Galah">
 </p>
 
+<p align="center">
+  <a href="https://github.com/flamin-galah/ComfyUI-Flamin-Galah/releases"><img src="https://img.shields.io/github/v/release/flamin-galah/ComfyUI-Flamin-Galah?style=for-the-badge&label=Release" alt="Latest release"></a>
+  <a href="https://www.comfy.org/"><img src="https://img.shields.io/badge/ComfyUI-Custom%20Nodes-purple?style=for-the-badge" alt="ComfyUI custom nodes"></a>
+  <a href="https://ollama.com/"><img src="https://img.shields.io/badge/Ollama-Local%20Models-black?style=for-the-badge" alt="Ollama local models"></a>
+  <a href="https://grok.x.ai"><img src="https://img.shields.io/badge/Grok-xAI%20API-black?style=for-the-badge&logo=x&logoColor=white" alt="xAI Grok API"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Open%20Source-MIT-green?style=for-the-badge" alt="Open Source MIT"></a>
+</p>
+
 # ComfyUI Flamin Galah
 
 **Director-style prompt building for MiniMax H3, powered by local Ollama models or the xAI Grok API.**
