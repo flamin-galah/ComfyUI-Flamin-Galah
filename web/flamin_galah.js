@@ -261,6 +261,16 @@ function syncImageSockets(node) {
         Math.max(2, highestConnected + 1),
     );
     let changed = false;
+    // Drop the legacy plain "image" socket older pack versions left in
+    // saved workflows; the builders only declare image_1..image_8.
+    // A connected one is left alone so a link is never silently cut.
+    const legacyIndex = node.inputs.findIndex(
+        (input) => input.name === "image" && input.link == null,
+    );
+    if (legacyIndex >= 0) {
+        node.removeInput(legacyIndex);
+        changed = true;
+    }
     for (let i = 1; i <= visible; i++) {
         if (!node.inputs.some((input) => input.name === `image_${i}`)) {
             node.addInput(`image_${i}`, "IMAGE");

@@ -9,6 +9,10 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+### Fixed
+
+- Builder nodes now drop the legacy plain `image` socket older pack versions left in saved workflows (connected sockets are never removed).
+
 ### Added
 
 - README badge row (release, ComfyUI, Ollama, Grok, MIT, Built with Muse) and table of contents.
