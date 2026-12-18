@@ -9,9 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-18
+
 ### Fixed
 
 - Builder nodes now drop the legacy plain `image` socket older pack versions left in saved workflows (connected sockets are never removed).
+- Package description now mentions Ref2VA and the eight reference stills.
 
 ### Added
 
