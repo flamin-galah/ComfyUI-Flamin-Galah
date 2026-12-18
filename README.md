@@ -21,6 +21,18 @@ Every node returns one `STRING` output named **`h3_prompt`**. This pack builds p
 
 [Repository](https://github.com/flamin-galah/ComfyUI-Flamin-Galah) · [Ollama](https://ollama.com/) · [xAI API documentation](https://docs.x.ai/)
 
+## Contents
+
+- [Nodes at a glance](#nodes-at-a-glance)
+- [Installation](#installation)
+- [Ollama setup](#ollama-setup)
+- [Grok setup](#grok-setup)
+- [Node reference](#node-reference)
+- [Prompt structure and examples](#prompt-structure-and-examples)
+- [Example workflows](#example-workflows)
+- [Licence and support](#licence-and-support)
+- [Changelog](#changelog)
+
 ## Nodes at a glance
 
 The nodes appear under **Add Node → prompt → Flamin Galah**.
@@ -302,7 +314,6 @@ overall_soundscape: Soft fabric movement and quiet room ambience.
 
 non_diegetic_music: Sparse piano notes at a slow tempo, joined by a soft sustained pad that fades at the end.
 ```
-
 
 Multi-image output (two to eight stills on either Image Prompt Builder node) uses MiniMax H3 full-reference sections, not bracketed production headings. Both nodes validate that every connected subject is defined and retained, retry once with a repair prompt if one is missing or an unexpected subject appears, and fail with a clear error if the repair still does not validate. Character stills are cited inside `<Subject 1>` to `<Subject 8>` as connected; standalone `<Picture N>` lines are reserved for concrete frame anchors.
 

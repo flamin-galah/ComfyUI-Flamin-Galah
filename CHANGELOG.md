@@ -11,7 +11,7 @@ The version in `pyproject.toml` is the source of truth; see
 
 ### Added
 
-- README badge row (release, ComfyUI, Ollama, Grok, MIT, Built with Muse).
+- README badge row (release, ComfyUI, Ollama, Grok, MIT, Built with Muse) and table of contents.
 
 ## [2.0.0] - 2026-12-17
 
