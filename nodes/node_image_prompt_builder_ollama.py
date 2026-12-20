@@ -618,6 +618,10 @@ class FlaminGalahImageDescriber:
                 user_msg,
             ],
             "stream": False,
+            # Thinking models (e.g. Gemma 4 26B) can spend the whole
+            # reply in message.thinking and return empty content;
+            # these nodes want the answer, not the reasoning.
+            "think": False,
             "options": {
                 "temperature": temperature
             }

@@ -9,6 +9,10 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+### Fixed
+
+- Ollama calls now send `think: false`, so thinking models (such as Gemma 4 26B) return their answer in `content` instead of spending the reply on reasoning and returning empty content.
+
 ### Changed
 
 - README Ollama alternatives: added `huihui_ai/gemma-4-abliterated:26b` as the big-VRAM uncensored option and `qwen3-vl:8b` as the vision specialist; `llama3.2-vision` now flagged as not loading on current Ollama.
