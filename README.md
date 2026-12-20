@@ -127,7 +127,7 @@ The **Prompt Director** and **Image Prompt Builder (Ollama)** call Ollama's `/ap
    ollama pull goonsai/qwen2.5-3B-goonsai-nsfw-100k
    ```
 
-   - **`huihui_ai/gemma-4-abliterated:26b`** is the big-VRAM upgrade: an uncensored (abliterated) Gemma 4 26B that accepts image input, so it covers both vision and writing like the recommended model. About 18 GB to download; allow roughly 24 GB of VRAM or unified memory.
+   - **`huihui_ai/gemma-4-abliterated:26b`** is a big-VRAM option: an uncensored (abliterated) Gemma 4 26B that accepts image input, so it covers both vision and writing like the recommended model. About 18 GB to download; allow roughly 24 GB of VRAM or unified memory. Capable, but slow in this multi-call pipeline — the recommended e4b is much quicker per run.
    - **`gemma4:e4b`** is the official general-purpose model that also accepts image input.
    - **`qwen3-vl:8b`** is the official Qwen vision specialist (about 6 GB) and a strong `vision_model` choice; pair it with an uncensored writer if adult-oriented output matters.
    - **`goonsai/qwen2.5-3B-goonsai-nsfw-100k`** is a small (about 6 GB), **text-only** writer model. Use it for `ollama_model` or `prompt_model`, not for `vision_model`.

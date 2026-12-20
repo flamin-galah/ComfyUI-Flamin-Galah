@@ -9,6 +9,8 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-20
+
 ### Fixed
 
 - Ollama calls now send `think: false`, so thinking models (such as Gemma 4 26B) return their answer in `content` instead of spending the reply on reasoning and returning empty content.
