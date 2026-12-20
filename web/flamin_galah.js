@@ -33,14 +33,23 @@ function relabelBadge(node) {
 
 function enlargeAction(node) {
     const actionWidget = node.widgets?.find((w) => w.name === "extra_description");
-    if (!actionWidget) {
+    if (!actionWidget || actionWidget._fgSized) {
         return;
     }
-    actionWidget.inputEl?.style.setProperty("height", "180px", "important");
-    actionWidget.inputEl?.style.setProperty("min-height", "180px", "important");
-    actionWidget.inputEl?.style.setProperty("resize", "vertical", "important");
+    actionWidget._fgSized = true;
+    const el = actionWidget.inputEl;
+    if (el) {
+        // Sensible default only; the user's own resize must stick, so
+        // no !important heights and computeSize reports the real height.
+        if (!el.style.height) {
+            el.style.height = "110px";
+        }
+        el.style.minHeight = "48px";
+        el.style.resize = "vertical";
+    }
     actionWidget.computeSize = function (width) {
-        return [width, 190];
+        const height = el?.offsetHeight || parseInt(el?.style.height, 10) || 110;
+        return [width, height + 10];
     };
 }
 
@@ -299,8 +308,11 @@ function syncImageSockets(node) {
     }
     if (changed) {
         const width = Math.max(node.size?.[0] || 0, 280);
-        const height = node.computeSize?.()?.[1] || node.size?.[1] || 240;
-        node.setSize([width, Math.max(height, 240)]);
+        // Keep the height the user set; grow only if the node is
+        // somehow shorter than its contents need.
+        const needed = node.computeSize?.()?.[1] || 0;
+        const height = Math.max(node.size?.[1] || 0, Math.min(needed, 240));
+        node.setSize([width, height]);
         node.setDirtyCanvas?.(true, true);
     }
 }
@@ -360,11 +372,14 @@ function installRunInfo(node) {
         const result = onExecuted?.apply(this, arguments);
         const info = output?.fg_run_info?.[0];
         if (info) {
+            const firstShow = el.style.display === "none";
             el.textContent = info;
             el.style.display = "block";
-            const width = Math.max(node.size?.[0] || 0, 280);
-            const height = node.computeSize?.()?.[1] || node.size?.[1] || 240;
-            node.setSize([width, Math.max(height, 240)]);
+            if (firstShow && node.size) {
+                // Make room for the stamp once; after that the node's
+                // size is the user's to set.
+                node.setSize([node.size[0], node.size[1] + 30]);
+            }
             node.setDirtyCanvas?.(true, true);
         }
         return result;
@@ -379,7 +394,9 @@ function apply(node) {
     addLogo(node);
     if (node.comfyClass === "FlaminGalahImageDescriber") {
         installPills(node, "output_mode", OUTPUT_CHOICES);
-        node.setSize([Math.max(node.size?.[0] || 0, 280), Math.max(node.size?.[1] || 0, 240)]);
+        if (!node.size?.[0] || node.size[0] < 280) {
+            node.setSize([280, node.size?.[1] || 240]);
+        }
     }
     installDynamicImageSockets(node);
     installRunInfo(node);

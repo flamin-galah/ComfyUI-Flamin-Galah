@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-20
+
+### Fixed
+
+- Nodes keep the size the user sets. The frontend no longer forces a 180px directions box or recomputes node height after runs and socket changes; the run-info stamp adds room once when first shown, then leaves sizing alone.
+
 ## [2.1.1] - 2026-12-20
 
 ### Removed
