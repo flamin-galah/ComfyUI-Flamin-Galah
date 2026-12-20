@@ -121,18 +121,22 @@ The **Prompt Director** and **Image Prompt Builder (Ollama)** call Ollama's `/ap
 3. Optional alternatives if you prefer other models:
 
    ```bash
+   ollama pull huihui_ai/gemma-4-abliterated:26b
    ollama pull gemma4:e4b
+   ollama pull qwen3-vl:8b
    ollama pull goonsai/qwen2.5-3B-goonsai-nsfw-100k
    ```
 
+   - **`huihui_ai/gemma-4-abliterated:26b`** is the big-VRAM upgrade: an uncensored (abliterated) Gemma 4 26B that accepts image input, so it covers both vision and writing like the recommended model. About 18 GB to download; allow roughly 24 GB of VRAM or unified memory.
    - **`gemma4:e4b`** is the official general-purpose model that also accepts image input.
+   - **`qwen3-vl:8b`** is the official Qwen vision specialist (about 6 GB) and a strong `vision_model` choice; pair it with an uncensored writer if adult-oriented output matters.
    - **`goonsai/qwen2.5-3B-goonsai-nsfw-100k`** is a small (about 6 GB), **text-only** writer model. Use it for `ollama_model` or `prompt_model`, not for `vision_model`.
-   - Other vision alternatives include `qwen2.5vl`, `llava`, and `llama3.2-vision`. A text-writing alternative is `llama3.2`.
+   - Other vision alternatives include `qwen2.5vl` and `llava`. Avoid `llama3.2-vision` for now: it reportedly no longer loads on current Ollama versions. A text-writing alternative is `llama3.2`.
 
 4. Start or restart ComfyUI after the models are available.
 5. Explicitly select **`s1gnature/gemma4-uncensored-mtp:e4b-q4_k_m`** (or another vision-capable model) for both `vision_model` and the writer (`ollama_model` / `prompt_model`).
 
-The correct official Qwen vision tag is **`qwen2.5vl`**, not `qwen2.5-vl`. See the [Qwen2.5-VL library page](https://ollama.com/library/qwen2.5vl), the [Gemma 4 library page](https://ollama.com/library/gemma4), and the [goonsai model page](https://ollama.com/goonsai/qwen2.5-3B-goonsai-nsfw-100k).
+The correct official Qwen vision tag is **`qwen2.5vl`**, not `qwen2.5-vl`. See the [huihui_ai Gemma 4 abliterated page](https://ollama.com/huihui_ai/gemma-4-abliterated), the [Qwen3-VL library page](https://ollama.com/library/qwen3-vl), the [Gemma 4 library page](https://ollama.com/library/gemma4), and the [goonsai model page](https://ollama.com/goonsai/qwen2.5-3B-goonsai-nsfw-100k).
 
 Model suitability, resource requirements, and response quality depend on the model you select. The `goonsai` model is a community fine-tune intended for adult-oriented prompt writing. For adult-themed creative requests, follow each model's applicable terms and your local laws; support is not guaranteed by this pack.
 

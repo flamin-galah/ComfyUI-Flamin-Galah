@@ -9,6 +9,10 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+### Changed
+
+- README Ollama alternatives: added `huihui_ai/gemma-4-abliterated:26b` as the big-VRAM uncensored option and `qwen3-vl:8b` as the vision specialist; `llama3.2-vision` now flagged as not loading on current Ollama.
+
 ## [2.0.1] - 2026-12-18
 
 ### Fixed
