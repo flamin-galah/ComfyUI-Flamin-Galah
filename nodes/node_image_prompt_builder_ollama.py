@@ -545,6 +545,22 @@ class FlaminGalahImageDescriber:
                     "default": False,
                     "tooltip": "Unload the Ollama model(s) after the run to free VRAM for generation."
                 }),
+                "duration_seconds": ("INT", {
+                    "default": 0,
+                    "min": 0,
+                    "max": 15,
+                    "tooltip": "Shot length in seconds (4-15). 0 leaves duration unstated."
+                }),
+                "avoid": ("STRING", {
+                    "default": "",
+                    "multiline": True,
+                    "tooltip": "Content to steer away from. Guides the writer only; never appears in the prompt."
+                }),
+                "subject_roles": ("STRING", {
+                    "default": "",
+                    "multiline": True,
+                    "tooltip": "One name/role per line, in image order, e.g. 'Julie, the bride' then 'Ron, the groom'."
+                }),
             }
         }
 
@@ -675,6 +691,9 @@ class FlaminGalahImageDescriber:
         temperature=0.2,
         lora_tag="",
         unload_after_run=False,
+        duration_seconds=0,
+        avoid="",
+        subject_roles="",
     ):
         self._used_ollama_models = set()
         self._progress = _run_support.NodeProgress()
@@ -684,6 +703,7 @@ class FlaminGalahImageDescriber:
                 output_mode, extra_description, image_1, image_2, image_3, image_4,
                 image_5, image_6, image_7, image_8,
                 ollama_url, vision_model, prompt_model, enhance_model, temperature, lora_tag,
+                duration_seconds=duration_seconds, avoid=avoid, subject_roles=subject_roles,
             )
             is_i2i = (output_mode or "").strip().lower() in ("i2i", "image to image", "t2i", "t2t")
             if not is_i2i:
@@ -731,6 +751,9 @@ class FlaminGalahImageDescriber:
         enhance_model="",
         temperature=0.2,
         lora_tag="",
+        duration_seconds=0,
+        avoid="",
+        subject_roles="",
     ):
         if not prompt_model and enhance_model:
             prompt_model = enhance_model
@@ -760,6 +783,15 @@ class FlaminGalahImageDescriber:
             )
             if image is not None
         ]
+
+        steering = _run_support.steering_block(
+            duration_seconds, avoid, subject_roles, len(images)
+        )
+        if steering:
+            extra_block = (
+                steering if extra_block == "(none)"
+                else f"{extra_block}\n\n{steering}"
+            )
 
         if images:
             _check_vision_model(ollama_url, vision_model)
@@ -820,7 +852,7 @@ class FlaminGalahImageDescriber:
                 "If the enhancement prompt is none, keep the opening and add only a slight natural continuation. "
                 "Output only the [Shot 1] paragraph."
             )
-            system = ENHANCE_SYSTEM if extra else I2V_PROMPT_WRITER_SYSTEM
+            system = ENHANCE_SYSTEM if extra_block != "(none)" else I2V_PROMPT_WRITER_SYSTEM
 
         description = self._call_ollama(
             rewrite_prompt,

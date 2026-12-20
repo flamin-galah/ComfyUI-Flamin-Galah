@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-20
+
+### Added
+
+- Both Image Prompt Builders gain `duration_seconds` (shot length 4–15s, `0` leaves it unstated), `avoid` (writer steering that never appears in the finished H3 prompt) and `subject_roles` (one name/role per line in image order, so Ref2VA subjects carry your names). Defaults leave existing workflows unchanged; the Prompt Director already had duration and negative notes.
+
 ## [2.0.2] - 2026-12-20
 
 ### Fixed

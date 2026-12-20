@@ -324,6 +324,22 @@ class FlaminGalahGrokImageDescriber:
                     "max": 1.5,
                     "step": 0.05
                 }),
+                "duration_seconds": ("INT", {
+                    "default": 0,
+                    "min": 0,
+                    "max": 15,
+                    "tooltip": "Shot length in seconds (4-15). 0 leaves duration unstated."
+                }),
+                "avoid": ("STRING", {
+                    "default": "",
+                    "multiline": True,
+                    "tooltip": "Content to steer away from. Guides the writer only; never appears in the prompt."
+                }),
+                "subject_roles": ("STRING", {
+                    "default": "",
+                    "multiline": True,
+                    "tooltip": "One name/role per line, in image order, e.g. 'Julie, the bride' then 'Ron, the groom'."
+                }),
             }
         }
 
@@ -526,6 +542,9 @@ class FlaminGalahGrokImageDescriber:
         grok_url=GROK_API_URL,
         grok_model="grok-4.7",
         temperature=0.2,
+        duration_seconds=0,
+        avoid="",
+        subject_roles="",
     ):
         extra = (extra_description or "").strip()
         images = [
@@ -540,6 +559,11 @@ class FlaminGalahGrokImageDescriber:
                 "or enter scene directions in extra_description. "
                 "Text-to-video requires a non-empty description."
             )
+        steering = _run_support.steering_block(
+            duration_seconds, avoid, subject_roles, len(images)
+        )
+        if steering:
+            extra = f"{extra}\n\n{steering}" if extra else steering
         if len(images) >= 2:
             return (self._generate_ref2va(
                 images, extra, api_key, grok_url, grok_model, temperature
