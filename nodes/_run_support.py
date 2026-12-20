@@ -1,4 +1,4 @@
-"""Shared run support: progress, run info, HTTP retry, steering.
+"""Shared run support: progress display, run info and HTTP retry.
 
 Progress uses ComfyUI's ProgressBar when available and is a no-op
 outside ComfyUI (tests, imports). Retries cover transient failures
@@ -81,46 +81,3 @@ def post_json_with_retry(url, data, headers, timeout, label):
     raise RuntimeError(
         f"{label} failed after {len(_RETRY_DELAYS) + 1} attempts: {last_error}"
     ) from last_error
-
-
-def steering_block(duration_seconds=0, avoid="", subject_roles="", image_count=0):
-    """Writer-steering lines for duration, avoid and subject roles.
-
-    Returns "" when nothing is set, so default runs are unchanged.
-    The avoid list and roles steer the writer only; they must never
-    appear as sections in the finished H3 prompt.
-    """
-    lines = []
-    try:
-        duration = int(duration_seconds or 0)
-    except (TypeError, ValueError):
-        duration = 0
-    if duration > 0:
-        duration = max(4, min(15, duration))
-        lines.append(
-            f"Shot duration: about {duration} seconds. State this in the "
-            f"shot description (for example, 'The shot lasts about "
-            f"{duration} seconds.')."
-        )
-    avoid_text = (avoid or "").strip()
-    if avoid_text:
-        lines.append(
-            f"Avoid: {avoid_text}. Do not include, describe or mention "
-            "the avoided content anywhere in the output, and do not "
-            "mention this avoid instruction itself."
-        )
-    role_lines = [
-        line.strip() for line in (subject_roles or "").splitlines() if line.strip()
-    ]
-    if role_lines and image_count >= 2:
-        for index, role in enumerate(role_lines[:image_count], start=1):
-            lines.append(
-                f"<Subject {index}> (from <Picture {index}>) is: {role}. "
-                "Use this name and role for that subject throughout."
-            )
-    elif role_lines and image_count == 1:
-        lines.append(
-            f"The subject is: {role_lines[0]}. Use this name and role "
-            "for the subject throughout."
-        )
-    return "\n".join(lines)

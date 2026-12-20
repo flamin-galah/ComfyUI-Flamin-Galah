@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-20
+
+### Removed
+
+- The `duration_seconds`, `avoid` and `subject_roles` fields added to both Image Prompt Builders in 2.1.0, at the maintainer's request. The builders are back to their 2.0.2 layout; the Prompt Director's duration and negative notes are unchanged.
+
 ## [2.1.0] - 2026-12-20
 
 ### Added

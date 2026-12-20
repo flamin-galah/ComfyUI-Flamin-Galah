@@ -248,9 +248,6 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 | `ollama_url` | Defaults to `http://localhost:11434`. |
 | `lora_tag` | Optional text appended as a `LoRA tag:` section. |
 | `unload_after_run` | When on, unloads the Ollama model(s) used by the run (`keep_alive: 0`) so their VRAM is freed for generation. Default off. |
-| `duration_seconds` | Shot length in seconds (4–15), stated in the shot description. `0` (default) leaves duration unstated. |
-| `avoid` | Content to steer away from. Guides the writer only and never appears in the finished prompt, so output stays in standard H3 format. |
-| `subject_roles` | One name/role per line, in image order (e.g. `Julie, the bride` then `Ron, the groom`), so Ref2VA subjects carry your names and roles instead of invented ones. |
 
 **Image to Video output:** starts with `For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.`, followed by one blank line and the three H3 fields. The formatter adds the reference line and a `[Shot 1]` prefix. It does not inject a live-action style. `non_diegetic_music` is written from the shot unless the user asks for no music.
 
@@ -283,9 +280,6 @@ Uses the configured xAI-compatible API rather than Ollama.
 | `grok_url` | API endpoint; use only a trusted destination. |
 | `grok_model` | Model selected from the bundled list. |
 | `temperature` | Defaults to `0.2`. |
-| `duration_seconds` | Shot length in seconds (4–15), stated in the shot description. `0` (default) leaves duration unstated. |
-| `avoid` | Content to steer away from. Guides the writer only and never appears in the finished prompt, so output stays in standard H3 format. |
-| `subject_roles` | One name/role per line, in image order (e.g. `Julie, the bride` then `Ron, the groom`), so Ref2VA subjects carry your names and roles instead of invented ones. |
 
 Model calls per run, since Grok usage is billed: **Ref2VA** (two or more images) makes one call with all stills attached, plus one repair retry only if subject validation fails. **Text-only** makes three calls (shot, soundscape, music). **One image** makes three calls, or four when `extra_description` triggers the rewrite pass; the image is attached to the description call and later calls use text derived from it. API failures raise errors rather than using the Prompt Director's structured fallback.
 
