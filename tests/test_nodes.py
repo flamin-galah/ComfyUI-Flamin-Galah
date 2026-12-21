@@ -181,7 +181,7 @@ class GrokBuilderTests(unittest.TestCase):
 class SupportTests(unittest.TestCase):
     def test_run_info_format(self):
         info = run_support.format_run_info("Ref2VA", 2, ["m1"], "x" * 100, 1.5)
-        self.assertEqual(info, "Ref2VA · 2 images · m1 · 100 chars · 1.5s")
+        self.assertTrue(info.startswith("Ref2VA · 2 images · m1 · 100 chars · 1.5s · v"))
 
     def test_retry_recovers_from_transient_failure(self):
         attempts = []
@@ -303,6 +303,13 @@ class SupportTests(unittest.TestCase):
         self.assertIs(expanded[3], single)
         capped = run_support.split_image_batches([Batch(12)])
         self.assertEqual(len(capped), 8)
+
+
+    def test_pack_version_matches_pyproject(self):
+        import re
+        text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        expected = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE).group(1)
+        self.assertEqual(run_support.pack_version(), expected)
 
     def test_prompt_length_guard(self):
         # Warns but does not raise, even past MiniMax's 7,000 limit.

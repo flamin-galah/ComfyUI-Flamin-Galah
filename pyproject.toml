@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-flamin-galah"
 description = "ComfyUI nodes that write MiniMax H3 T2VA, I2VA and Ref2VA prompts from filmmaker fields and up to eight reference stills, via local Ollama or the xAI Grok API. Every node outputs h3_prompt."
-version = "2.3.0"
+version = "2.3.1"
 license = { file = "LICENSE" }
 dependencies = []
 

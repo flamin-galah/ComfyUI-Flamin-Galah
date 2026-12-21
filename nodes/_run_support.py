@@ -6,6 +6,8 @@ only: connection errors, timeouts and HTTP 429/5xx responses.
 """
 
 import json
+import re
+from pathlib import Path
 import threading
 import time
 import urllib.error
@@ -43,12 +45,26 @@ class NodeProgress:
                 self._bar.update_absolute(100, 100)
 
 
+def pack_version():
+    """Version from pyproject.toml, so the stamp cannot drift."""
+    try:
+        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(
+            encoding="utf-8"
+        )
+        match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        if match:
+            return match.group(1)
+    except Exception:
+        pass
+    return "unknown"
+
+
 def format_run_info(mode, image_count, models, prompt, elapsed):
     images = f"{image_count} image" + ("s" if image_count != 1 else "")
     model_text = " + ".join(models) if models else "no model"
     return (
         f"{mode} · {images} · {model_text} · "
-        f"{len(prompt):,} chars · {elapsed:.1f}s"
+        f"{len(prompt):,} chars · {elapsed:.1f}s · v{pack_version()}"
     )
 
 

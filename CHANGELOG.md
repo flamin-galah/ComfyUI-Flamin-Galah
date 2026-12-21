@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-21
+
+### Added
+
+- The run-info stamp now ends with the pack version (read from `pyproject.toml`), so the version that actually executed is visible on the node even when Manager's display lags the registry.
+
 ## [2.3.0] - 2026-12-21
 
 ### Added
