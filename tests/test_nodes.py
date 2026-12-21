@@ -224,6 +224,40 @@ class SupportTests(unittest.TestCase):
         other = cache.cache_key("ollama", "other", 0.2, "sys", "text", "img")
         self.assertIsNone(cache.get(other))
 
+
+    def test_description_cache_persists_to_disk(self):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "cache.json")
+            os.environ["FLAMIN_GALAH_CACHE_FILE"] = path
+            try:
+                fresh = load("fg_cache_disk", "nodes/_description_cache.py")
+                key = fresh.cache_key("ollama", "m", 0.2, "sys", "text", "img")
+                fresh.put(key, "persisted description")
+                # A brand-new module instance simulates a ComfyUI restart.
+                restarted = load("fg_cache_disk2", "nodes/_description_cache.py")
+                self.assertEqual(restarted.get(key), "persisted description")
+            finally:
+                os.environ.pop("FLAMIN_GALAH_CACHE_FILE", None)
+
+    def test_description_cache_survives_corrupt_file(self):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "cache.json")
+            pathlib.Path(path).write_text("not json", encoding="utf-8")
+            os.environ["FLAMIN_GALAH_CACHE_FILE"] = path
+            try:
+                fresh = load("fg_cache_corrupt", "nodes/_description_cache.py")
+                self.assertIsNone(fresh.get("missing"))
+                fresh.put("k", "v")
+                self.assertEqual(fresh.get("k"), "v")
+            finally:
+                os.environ.pop("FLAMIN_GALAH_CACHE_FILE", None)
+
     def test_prompt_length_guard(self):
         # Warns but does not raise, even past MiniMax's 7,000 limit.
         ollama._check_prompt_length("x" * 7001)
