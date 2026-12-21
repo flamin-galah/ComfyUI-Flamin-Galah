@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-21
+
+### Fixed
+
+- The run-info stamp reserves its space from node creation (faint "Not run yet" placeholder), so the node no longer grows when the first run finishes.
+
 ## [2.3.1] - 2026-12-21
 
 ### Added

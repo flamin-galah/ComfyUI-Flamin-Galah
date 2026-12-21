@@ -347,7 +347,11 @@ function installRunInfo(node) {
     }
     node._fgRunInfo = true;
     const el = document.createElement("div");
-    el.style.display = "none";
+    // Reserve the stamp's space from the start so the node never
+    // changes size when the first run finishes.
+    el.textContent = "Not run yet";
+    el.style.display = "block";
+    el.style.opacity = "0.55";
     el.style.width = "100%";
     el.style.boxSizing = "border-box";
     el.style.padding = "4px 6px";
@@ -359,8 +363,8 @@ function installRunInfo(node) {
     el.style.wordBreak = "break-word";
     const dom = node.addDOMWidget("fg_run_info", "fg_run_info", el, {
         serialize: false,
-        getMinHeight: () => (el.style.display === "none" ? 0 : 28),
-        getMaxHeight: () => (el.style.display === "none" ? 0 : 44),
+        getMinHeight: () => 28,
+        getMaxHeight: () => 44,
         getValue: () => el.textContent,
         setValue() {},
     });
@@ -372,14 +376,8 @@ function installRunInfo(node) {
         const result = onExecuted?.apply(this, arguments);
         const info = output?.fg_run_info?.[0];
         if (info) {
-            const firstShow = el.style.display === "none";
             el.textContent = info;
-            el.style.display = "block";
-            if (firstShow && node.size) {
-                // Make room for the stamp once; after that the node's
-                // size is the user's to set.
-                node.setSize([node.size[0], node.size[1] + 30]);
-            }
+            el.style.opacity = "1";
             node.setDirtyCanvas?.(true, true);
         }
         return result;
