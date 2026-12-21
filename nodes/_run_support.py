@@ -81,3 +81,58 @@ def post_json_with_retry(url, data, headers, timeout, label):
     raise RuntimeError(
         f"{label} failed after {len(_RETRY_DELAYS) + 1} attempts: {last_error}"
     ) from last_error
+
+
+def friendly_ollama_error(error, ollama_url, model):
+    """Turn an Ollama failure into an actionable message."""
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code == 404:
+            return (
+                f"Ollama does not have the model '{model}' installed. "
+                f"Run: ollama pull {model}"
+            )
+        if error.code == 400:
+            return (
+                f"Ollama rejected the request for model '{model}' (HTTP 400). "
+                "The model may not accept images, or the prompt may exceed "
+                "its context. Try a vision-capable model or fewer images."
+            )
+        return f"Ollama returned HTTP {error.code} for model '{model}'."
+    if isinstance(error, urllib.error.URLError):
+        return (
+            f"Could not reach Ollama at {ollama_url}. Check Ollama is "
+            f"running and the URL is right. Error: {error}"
+        )
+    if "empty content" in str(error):
+        return (
+            f"Ollama model '{model}' returned an empty reply. Thinking "
+            "models can do this on very large prompts despite think:false; "
+            "try fewer images, shorter directions, or a different model."
+        )
+    return f"Ollama call failed: {error}"
+
+
+def friendly_grok_error(error):
+    """Turn a Grok API failure into an actionable message."""
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code == 401:
+            return (
+                "Grok rejected the API key (HTTP 401). Check the api_key "
+                "widget or the XAI_API_KEY environment variable."
+            )
+        if error.code == 429:
+            return (
+                "Grok rate limit hit (HTTP 429). Wait a minute, or check "
+                "your xAI credits and limits."
+            )
+        body = ""
+        try:
+            body = error.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        return f"Grok API HTTP {error.code}: {body}"
+    if isinstance(error, urllib.error.URLError):
+        return f"Could not reach the Grok API. Error: {error}"
+    if "empty content" in str(error):
+        return "Grok returned an empty reply. Try again, or shorten the directions."
+    return f"Grok call failed: {error}"

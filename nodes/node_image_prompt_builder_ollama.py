@@ -571,6 +571,7 @@ class FlaminGalahImageDescriber:
         system_prompt,
         images_b64=None,
         cache_description=False,
+        timeout=180,
     ):
         model = (ollama_model or "").strip()
         if model.startswith("(") or not model:
@@ -634,7 +635,7 @@ class FlaminGalahImageDescriber:
             progress.tick()
         try:
             result = _run_support.post_json_with_retry(
-                url, data, {"Content-Type": "application/json"}, 180, "Ollama call"
+                url, data, {"Content-Type": "application/json"}, timeout, "Ollama call"
             )
             content = (
                 result
@@ -649,12 +650,10 @@ class FlaminGalahImageDescriber:
             return content
         except RuntimeError:
             raise
-        except urllib.error.URLError as e:
-            raise RuntimeError(
-                f"Could not reach Ollama at {ollama_url}. Is Ollama running? Error: {e}"
-            ) from e
         except Exception as e:
-            raise RuntimeError(f"Ollama call failed: {e}") from e
+            raise RuntimeError(
+                _run_support.friendly_ollama_error(e, ollama_url, model)
+            ) from e
 
     def generate(
         self,
@@ -1041,6 +1040,7 @@ class FlaminGalahImageDescriber:
             prompt_model,
             temperature,
             core_system,
+            timeout=600,
         )
 
         soundscape = self._call_ollama(
@@ -1100,6 +1100,7 @@ class FlaminGalahImageDescriber:
                 temperature,
                 "You repair MiniMax H3 Ref2VA prompts so every connected subject is defined "
                 "and retained. Output only the six sections, with no preamble or HTML.",
+                timeout=600,
             )
             return _format_ref2va_output(repaired, len(images))
 

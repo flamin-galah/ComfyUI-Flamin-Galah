@@ -9,6 +9,13 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-21
+
+### Changed
+
+- Actionable error messages: missing Ollama models name the exact `ollama pull` command, unreachable Ollama names the URL tried, empty replies explain the likely cause, and Grok 401/429 say what to check.
+- Big writer calls (Ref2VA core and repair, Prompt Director) now allow up to 600 seconds instead of 180, so slow models finish rather than timing out; description calls keep 180.
+
 ## [2.2.0] - 2026-12-21
 
 ### Added

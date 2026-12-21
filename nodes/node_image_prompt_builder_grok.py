@@ -373,6 +373,7 @@ class FlaminGalahGrokImageDescriber:
                 "Output only the six sections."
             ),
             image_data_urls=[_tensor_to_data_url(image) for image in images],
+            timeout=600,
         )
         try:
             return _format_ref2va_output(raw, len(images))
@@ -423,6 +424,7 @@ class FlaminGalahGrokImageDescriber:
         image_data_url=None,
         image_data_urls=None,
         cache_description=False,
+        timeout=180,
     ):
         url = (grok_url or GROK_API_URL).rstrip("/")
         if not url.endswith("/chat/completions"):
@@ -470,7 +472,7 @@ class FlaminGalahGrokImageDescriber:
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {api_key}",
                 },
-                180, "Grok call",
+                timeout, "Grok call",
             )
             content = (
                 result
@@ -486,11 +488,8 @@ class FlaminGalahGrokImageDescriber:
             return content
         except RuntimeError:
             raise
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Grok API HTTP {e.code}: {body}") from e
-        except urllib.error.URLError as e:
-            raise RuntimeError(f"Could not reach Grok at {url}: {e}") from e
+        except Exception as e:
+            raise RuntimeError(_run_support.friendly_grok_error(e)) from e
 
     def generate(self, *args, **kwargs):
         self._progress = _run_support.NodeProgress()

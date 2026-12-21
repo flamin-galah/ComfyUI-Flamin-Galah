@@ -113,7 +113,7 @@ class OllamaBuilderTests(unittest.TestCase):
         ollama._tensor_to_base64_png = lambda image: "AAAA"
 
         def fake_call(user_content, url, model, temperature, system,
-                      images_b64=None, cache_description=False):
+                      images_b64=None, cache_description=False, timeout=180):
             self.calls.append(user_content)
             if cache_description:
                 return "A person in a garden."
@@ -257,6 +257,32 @@ class SupportTests(unittest.TestCase):
                 self.assertEqual(fresh.get("k"), "v")
             finally:
                 os.environ.pop("FLAMIN_GALAH_CACHE_FILE", None)
+
+
+    def test_friendly_ollama_errors(self):
+        import io
+        not_found = urllib.error.HTTPError(
+            "http://x", 404, "Not Found", {}, io.BytesIO(b""))
+        message = run_support.friendly_ollama_error(
+            not_found, "http://localhost:11434", "gemma4:e4b")
+        self.assertIn("ollama pull gemma4:e4b", message)
+        unreachable = urllib.error.URLError("refused")
+        self.assertIn("Could not reach Ollama at http://localhost:11434",
+                      run_support.friendly_ollama_error(
+                          unreachable, "http://localhost:11434", "m"))
+        empty = ValueError("Ollama returned empty content")
+        self.assertIn("empty reply", run_support.friendly_ollama_error(
+            empty, "http://localhost:11434", "m"))
+
+    def test_friendly_grok_errors(self):
+        import io
+        unauthorised = urllib.error.HTTPError(
+            "http://x", 401, "Unauthorized", {}, io.BytesIO(b""))
+        self.assertIn("rejected the API key",
+                      run_support.friendly_grok_error(unauthorised))
+        limited = urllib.error.HTTPError(
+            "http://x", 429, "Too Many", {}, io.BytesIO(b""))
+        self.assertIn("rate limit", run_support.friendly_grok_error(limited))
 
     def test_prompt_length_guard(self):
         # Warns but does not raise, even past MiniMax's 7,000 limit.

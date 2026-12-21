@@ -508,6 +508,7 @@ class FlaminGalahNSFWPromptGenerator:
         system_prompt,
         images_b64=None,
         cache_description=False,
+        timeout=180,
     ):
 
         if (
@@ -570,7 +571,7 @@ class FlaminGalahNSFWPromptGenerator:
             progress.tick()
         try:
             result = _run_support.post_json_with_retry(
-                url, data, {"Content-Type": "application/json"}, 180, "Ollama call"
+                url, data, {"Content-Type": "application/json"}, timeout, "Ollama call"
             )
             content = (
                 result
@@ -586,17 +587,9 @@ class FlaminGalahNSFWPromptGenerator:
 
         except RuntimeError:
             raise
-        except urllib.error.URLError as e:
-
-            raise RuntimeError(
-                f"Could not reach Ollama at {ollama_url}. "
-                f"Is Ollama running? Error: {e}"
-            ) from e
-
         except Exception as e:
-
             raise RuntimeError(
-                f"Ollama call failed: {e}"
+                _run_support.friendly_ollama_error(e, ollama_url, model)
             ) from e
 
     def _describe_image(
@@ -1191,6 +1184,7 @@ class FlaminGalahNSFWPromptGenerator:
                 ollama_model,
                 temperature,
                 system_prompt,
+                timeout=600,
             )
 
             prompt = self._force_clean_format(
