@@ -212,7 +212,7 @@ The duration pills offer **4, 5, 6, 7, 8, 9, 10, 12, and 15 seconds**. Any durat
 
 | Input | Purpose |
 | --- | --- |
-| `image` | Connecting an `IMAGE` enables image-based prompting. Only batch item 0 is used. |
+| `image` | Connecting an `IMAGE` enables image-based prompting. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
 | `vision_model` | Model used to describe the connected image; select a vision-capable model. |
 | `ollama_url` | Server URL; defaults to `http://localhost:11434`. |
 | `temperature` | Generation temperature; defaults to `0.7`. |
@@ -236,10 +236,10 @@ Starts from still images and uses separate Ollama vision and writing passes. It 
 
 | Input | Purpose |
 | --- | --- |
-| `image_1` | Optional `IMAGE`. Alone, the first-frame still. With other images, the Picture 1 subject source. Only batch item 0 is used. |
-| `image_2` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. Only batch item 0 is used. |
-| `image_3` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. Only batch item 0 is used. |
-| `image_4` … `image_8` | Optional `IMAGE` sockets that appear as you connect images (one spare socket is always shown, up to `image_8`). Alone, a still is the first frame; with other images, each is the next subject source in socket order. Only batch item 0 is used. |
+| `image_1` | Optional `IMAGE`. Alone, the first-frame still. With other images, the Picture 1 subject source. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
+| `image_2` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
+| `image_3` | Optional `IMAGE`. Alone, the first-frame still. With other images, the next subject source in socket order. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
+| `image_4` … `image_8` | Optional `IMAGE` sockets that appear as you connect images (one spare socket is always shown, up to `image_8`). Alone, a still is the first frame; with other images, each is the next subject source in socket order. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
 | `output_mode` | `Image to Video` or `Image to Image`. |
 | `extra_description` | Additional action, camera direction, or continuation; empty by default. |
 | `vision_model` | Vision-capable Ollama model. |
@@ -271,10 +271,10 @@ Uses the configured xAI-compatible API rather than Ollama.
 
 | Input | Purpose |
 | --- | --- |
-| `image_1` | Optional `IMAGE`. Alone, an I2VA still. With other images, the Picture 1 subject source. Only batch item 0 is used. |
-| `image_2` | Optional `IMAGE`. Alone, an I2VA still. With other images, the next subject source in socket order. Only batch item 0 is used. |
-| `image_3` | Optional `IMAGE`. Alone, an I2VA still. With other images, the next subject source in socket order. Only batch item 0 is used. |
-| `image_4` … `image_8` | Optional `IMAGE` sockets that appear as you connect images (one spare socket is always shown, up to `image_8`). Alone, a still is an I2VA frame; with other images, each is the next subject source in socket order. Only batch item 0 is used. |
+| `image_1` | Optional `IMAGE`. Alone, an I2VA still. With other images, the Picture 1 subject source. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
+| `image_2` | Optional `IMAGE`. Alone, an I2VA still. With other images, the next subject source in socket order. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
+| `image_3` | Optional `IMAGE`. Alone, an I2VA still. With other images, the next subject source in socket order. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
+| `image_4` … `image_8` | Optional `IMAGE` sockets that appear as you connect images (one spare socket is always shown, up to `image_8`). Alone, a still is an I2VA frame; with other images, each is the next subject source in socket order. A batch on one socket splits into separate subjects in order (eight subjects maximum across all sockets). |
 | `extra_description` | Additional action, camera direction, or continuation; empty by default. |
 | `api_key` | Optional widget key; otherwise resolved from the environment. |
 | `grok_url` | API endpoint; use only a trusted destination. |

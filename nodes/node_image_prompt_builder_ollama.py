@@ -688,11 +688,12 @@ class FlaminGalahImageDescriber:
             if not is_i2i:
                 _check_prompt_length(result[0])
             self._progress.finish()
-            image_count = sum(
-                1 for image in (image_1, image_2, image_3, image_4,
-                                image_5, image_6, image_7, image_8)
-                if _present_image(image) is not None
-            )
+            image_count = len(_run_support.split_image_batches([
+                _present_image(image_1), _present_image(image_2),
+                _present_image(image_3), _present_image(image_4),
+                _present_image(image_5), _present_image(image_6),
+                _present_image(image_7), _present_image(image_8),
+            ]))
             if is_i2i:
                 mode = "I2I" if image_count else "T2I"
             elif image_count == 0:
@@ -745,20 +746,16 @@ class FlaminGalahImageDescriber:
         mode = "I2I" if raw in ("i2i", "image to image", "t2i", "t2t") else "I2V"
         extra = (extra_description or "").strip()
         extra_block = extra if extra else "(none)"
-        images = [
-            image
-            for image in (
-                _present_image(image_1),
-                _present_image(image_2),
-                _present_image(image_3),
-                _present_image(image_4),
-                _present_image(image_5),
-                _present_image(image_6),
-                _present_image(image_7),
-                _present_image(image_8),
-            )
-            if image is not None
-        ]
+        images = _run_support.split_image_batches([
+            _present_image(image_1),
+            _present_image(image_2),
+            _present_image(image_3),
+            _present_image(image_4),
+            _present_image(image_5),
+            _present_image(image_6),
+            _present_image(image_7),
+            _present_image(image_8),
+        ])
 
         if images:
             _check_vision_model(ollama_url, vision_model)

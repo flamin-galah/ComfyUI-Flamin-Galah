@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-21
+
+### Added
+
+- IMAGE batch splitting on both builders: a batch of stills on one socket becomes separate Ref2VA subjects in order, followed by the next socket's images, capped at eight subjects. Single images behave as before.
+
 ## [2.2.1] - 2026-12-21
 
 ### Changed

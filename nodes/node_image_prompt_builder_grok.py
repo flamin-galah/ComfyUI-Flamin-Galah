@@ -497,11 +497,9 @@ class FlaminGalahGrokImageDescriber:
         result = self._generate(*args, **kwargs)
         _check_prompt_length(result[0])
         self._progress.finish()
-        image_count = sum(
-            1 for index in range(1, 9)
-            if kwargs.get(f"image_{index}") is not None
-            and getattr(kwargs[f"image_{index}"], "shape", (1,))[0] != 0
-        )
+        image_count = len(_run_support.split_image_batches([
+            kwargs.get(f"image_{index}") for index in range(1, 9)
+        ]))
         mode = "T2VA" if image_count == 0 else "I2VA" if image_count == 1 else "Ref2VA"
         info = _run_support.format_run_info(
             mode, image_count, [kwargs.get("grok_model") or GROK_MODELS[0]],
@@ -527,12 +525,10 @@ class FlaminGalahGrokImageDescriber:
         temperature=0.2,
     ):
         extra = (extra_description or "").strip()
-        images = [
-            image
-            for image in (image_1, image_2, image_3, image_4,
-                          image_5, image_6, image_7, image_8)
-            if image is not None and getattr(image, "shape", (1,))[0] != 0
-        ]
+        images = _run_support.split_image_batches([
+            image_1, image_2, image_3, image_4,
+            image_5, image_6, image_7, image_8,
+        ])
         if not images and not extra:
             raise RuntimeError(
                 "Connect one or more of image_1 to image_8, "

@@ -284,6 +284,26 @@ class SupportTests(unittest.TestCase):
             "http://x", 429, "Too Many", {}, io.BytesIO(b""))
         self.assertIn("rate limit", run_support.friendly_grok_error(limited))
 
+
+    def test_split_image_batches(self):
+        class Batch:
+            def __init__(self, count):
+                self.shape = (count, 8, 8, 3)
+
+            def __getitem__(self, item):
+                single = Batch(1)
+                single.index = item.start
+                return single
+
+        single = Batch(1)
+        expanded = run_support.split_image_batches([Batch(3), single, None])
+        self.assertEqual(len(expanded), 4)
+        self.assertEqual([getattr(i, "index", None) for i in expanded[:3]],
+                         [0, 1, 2])
+        self.assertIs(expanded[3], single)
+        capped = run_support.split_image_batches([Batch(12)])
+        self.assertEqual(len(capped), 8)
+
     def test_prompt_length_guard(self):
         # Warns but does not raise, even past MiniMax's 7,000 limit.
         ollama._check_prompt_length("x" * 7001)

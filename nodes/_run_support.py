@@ -136,3 +136,36 @@ def friendly_grok_error(error):
     if "empty content" in str(error):
         return "Grok returned an empty reply. Try again, or shorten the directions."
     return f"Grok call failed: {error}"
+
+
+def split_image_batches(images, cap=8):
+    """Expand IMAGE batches into individual subject images.
+
+    A batch of N stills on one socket becomes N subjects, in order,
+    followed by the next socket's images. Capped at `cap` subjects;
+    extras are dropped with a console note. Single images pass
+    through unchanged.
+    """
+    expanded = []
+    for image in images:
+        if image is None:
+            continue
+        count = getattr(image, "shape", (1,))[0]
+        if count == 0:
+            continue
+        if count == 1:
+            expanded.append(image)
+        else:
+            for index in range(count):
+                try:
+                    expanded.append(image[index:index + 1])
+                except Exception:
+                    expanded.append(image)
+                    break
+    if len(expanded) > cap:
+        print(
+            f"[Flamin Galah] {len(expanded)} images supplied; "
+            f"using the first {cap} subjects."
+        )
+        expanded = expanded[:cap]
+    return expanded
