@@ -9,6 +9,10 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+### Added
+
+- Mocked unit tests in `tests/` (14 tests, no ComfyUI/Ollama/Grok needed) covering node registration, image sockets, the `think: false` payload, Ref2VA/T2VA generation, retry and the description cache; CI runs them plus a frontend syntax check on every push.
+
 ## [2.1.2] - 2026-12-20
 
 ### Fixed

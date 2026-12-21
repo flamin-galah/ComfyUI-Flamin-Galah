@@ -1,2 +1,3 @@
 # Files excluded from the Comfy Registry package archive.
 .github/
+tests/
