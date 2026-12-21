@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-21
+
+### Security
+
+- The Grok node now refuses any `grok_url` that is not `https://api.x.ai` (no userinfo, no non-443 port) before sending the API key, so a shared workflow cannot redirect the operator's xAI key to another host. Raised by ltdrdata reviewing ComfyUI-Manager PR #3762.
+
 ## [2.3.2] - 2026-12-21
 
 ### Fixed

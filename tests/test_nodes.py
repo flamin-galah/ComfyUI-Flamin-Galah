@@ -165,6 +165,20 @@ class GrokBuilderTests(unittest.TestCase):
         )
         self.assertIn("subject_definitions:", out["result"][0])
 
+    def test_grok_url_is_locked_to_xai_host(self):
+        self.assertEqual(
+            grok._validated_grok_url("https://api.x.ai/v1"),
+            "https://api.x.ai/v1/chat/completions",
+        )
+        for bad in (
+            "https://evil.example/v1/chat/completions",
+            "http://api.x.ai/v1/chat/completions",
+            "https://api.x.ai@evil.example/v1/chat/completions",
+            "https://api.x.ai:8443/v1/chat/completions",
+        ):
+            with self.assertRaises(RuntimeError):
+                grok._validated_grok_url(bad)
+
     def test_missing_key_raises(self):
         import os
         saved = {k: os.environ.pop(k, None)

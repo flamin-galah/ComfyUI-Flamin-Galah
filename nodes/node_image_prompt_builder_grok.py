@@ -9,6 +9,7 @@ import re
 import time
 import urllib.request
 import urllib.error
+import urllib.parse
 import base64
 import io
 
@@ -38,6 +39,32 @@ except ImportError:
 
 
 GROK_API_URL = "https://api.x.ai/v1/chat/completions"
+
+
+def _validated_grok_url(grok_url):
+    """Return a Grok endpoint URL, refusing any host other than xAI.
+
+    grok_url comes from the workflow, so it must never be able to redirect
+    the operator's API key to a third-party host.
+    """
+    url = (grok_url or GROK_API_URL).strip().rstrip("/")
+    parsed = urllib.parse.urlparse(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "api.x.ai"
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
+    ):
+        raise RuntimeError(
+            "grok_url must be an https://api.x.ai endpoint; "
+            "refusing to send the Grok API key to another host. "
+            f"Reset grok_url to {GROK_API_URL}."
+        )
+    if not parsed.path.rstrip("/").endswith("/chat/completions"):
+        url = url + "/chat/completions"
+    return url
+
 
 GROK_MODELS = [
     "grok-4.7",
@@ -426,9 +453,7 @@ class FlaminGalahGrokImageDescriber:
         cache_description=False,
         timeout=180,
     ):
-        url = (grok_url or GROK_API_URL).rstrip("/")
-        if not url.endswith("/chat/completions"):
-            url = url.rstrip("/") + "/chat/completions"
+        url = _validated_grok_url(grok_url)
 
         urls = list(image_data_urls or [])
         if image_data_url:
