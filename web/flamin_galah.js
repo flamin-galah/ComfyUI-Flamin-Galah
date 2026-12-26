@@ -384,6 +384,159 @@ function installRunInfo(node) {
     };
 }
 
+
+const DESCRIPTION_HISTORY_KEY = "flamin-galah:extra-description-history";
+const DESCRIPTION_HISTORY_MAX = 30;
+
+function loadDescriptionHistory() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(DESCRIPTION_HISTORY_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string" && x.trim()) : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveDescriptionHistory(entries) {
+    try {
+        localStorage.setItem(DESCRIPTION_HISTORY_KEY, JSON.stringify(entries.slice(0, DESCRIPTION_HISTORY_MAX)));
+    } catch {
+        // Storage may be unavailable; history simply will not persist.
+    }
+}
+
+// Shared recent-entries history for extra_description on all three nodes.
+// Entries are recorded when a node runs (and when the field loses focus),
+// kept in the browser's localStorage, and picking one refills the field.
+function installDescriptionHistory(node) {
+    const field = node.widgets?.find((w) => w.name === "extra_description");
+    if (!field || field._fgHistory) {
+        return;
+    }
+    field._fgHistory = true;
+
+    const root = document.createElement("div");
+    root.style.display = "flex";
+    root.style.gap = "4px";
+    root.style.width = "100%";
+    root.style.boxSizing = "border-box";
+
+    const select = document.createElement("select");
+    select.title = "Recent extra_description entries — pick one to reuse it";
+    select.setAttribute("aria-label", select.title);
+    select.style.flex = "1 1 0";
+    select.style.minWidth = "0";
+    select.style.height = "26px";
+    select.style.border = "0";
+    select.style.borderRadius = "6px";
+    select.style.background = "#3a3a3a";
+    select.style.color = "#f3f3f3";
+    select.style.font = "600 11px Segoe UI, sans-serif";
+    select.style.padding = "0 4px";
+    select.style.cursor = "pointer";
+
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.textContent = "Clear";
+    clear.title = "Clear the extra_description history";
+    clear.style.flex = "0 0 auto";
+    clear.style.height = "26px";
+    clear.style.border = "0";
+    clear.style.borderRadius = "6px";
+    clear.style.background = "#3a3a3a";
+    clear.style.color = "#f3f3f3";
+    clear.style.font = "600 11px Segoe UI, sans-serif";
+    clear.style.padding = "0 8px";
+    clear.style.cursor = "pointer";
+
+    root.appendChild(select);
+    root.appendChild(clear);
+    for (const el of [select, clear]) {
+        el.addEventListener("pointerdown", (event) => event.stopPropagation());
+    }
+
+    function refresh() {
+        const entries = loadDescriptionHistory();
+        select.replaceChildren();
+        const head = document.createElement("option");
+        head.value = "";
+        head.textContent = entries.length
+            ? `History (${entries.length}) — pick to reuse`
+            : "History — nothing saved yet";
+        select.appendChild(head);
+        entries.forEach((entry, i) => {
+            const option = document.createElement("option");
+            option.value = String(i);
+            const oneLine = entry.replace(/\s+/g, " ").trim();
+            option.textContent = oneLine.length > 72 ? oneLine.slice(0, 71) + "…" : oneLine;
+            option.title = entry;
+            select.appendChild(option);
+        });
+        select.value = "";
+        clear.disabled = entries.length === 0;
+        clear.style.opacity = entries.length ? "1" : "0.45";
+    }
+
+    function record() {
+        const value = String(field.value || "").trim();
+        if (!value) {
+            return;
+        }
+        const entries = loadDescriptionHistory().filter((x) => x !== value);
+        entries.unshift(value);
+        saveDescriptionHistory(entries);
+        refresh();
+    }
+
+    select.addEventListener("change", () => {
+        const entries = loadDescriptionHistory();
+        const entry = entries[Number(select.value)];
+        if (entry !== undefined) {
+            field.value = entry;
+            if (field.inputEl) {
+                field.inputEl.value = entry;
+            }
+            field.callback?.(entry);
+            node.setDirtyCanvas?.(true, true);
+        }
+        select.value = "";
+    });
+    clear.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        saveDescriptionHistory([]);
+        refresh();
+    });
+    field.inputEl?.addEventListener("blur", record);
+    const onExecuted = node.onExecuted;
+    node.onExecuted = function () {
+        const result = onExecuted?.apply(this, arguments);
+        record();
+        return result;
+    };
+    // Another node's run may have added entries; refresh when this
+    // dropdown is opened so the list is never stale.
+    select.addEventListener("focus", refresh);
+    refresh();
+
+    const dom = node.addDOMWidget("fg_description_history", "fg_description_history", root, {
+        serialize: false,
+        getMinHeight: () => 30,
+        getMaxHeight: () => 30,
+        getValue: () => "",
+        setValue() {},
+    });
+    if (dom) {
+        dom.serialize = false;
+        const from = node.widgets.indexOf(dom);
+        const to = node.widgets.indexOf(field) + 1;
+        if (from > -1 && from !== to) {
+            node.widgets.splice(from, 1);
+            node.widgets.splice(to, 0, dom);
+        }
+    }
+}
+
 function apply(node) {
     if (!node?.comfyClass?.startsWith("FlaminGalah")) {
         return;
@@ -398,6 +551,7 @@ function apply(node) {
     }
     installDynamicImageSockets(node);
     installRunInfo(node);
+    installDescriptionHistory(node);
     if (node.comfyClass === "FlaminGalahNSFWPromptGenerator") {
         installPills(node, "duration_seconds", DURATION_CHOICES, {
             caption: "Duration",

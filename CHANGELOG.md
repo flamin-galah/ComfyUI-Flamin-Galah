@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-26
+
+### Added
+
+- Shared `extra_description` history on all three nodes: the last 30 entries are kept in the browser's local storage (recorded when a node runs or the field loses focus), with a History dropdown under the field to reuse one and a Clear button to wipe the list. Nothing is stored in the workflow file.
+
 ## [2.3.3] - 2026-12-21
 
 ### Security
