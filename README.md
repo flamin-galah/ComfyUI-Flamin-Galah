@@ -193,8 +193,6 @@ Builds a prompt from scene directions and filmmaker-style controls using Ollama.
 | Widget | Purpose |
 | --- | --- |
 | `extra_description` | Subject, scene, action, and continuation. Multiline editor; the frontend requests a taller editor for this node. |
-
-
 | `camera` | Camera angle or motion preset, such as static wide shot, slow push-in, orbit, handheld, or pan. |
 | `style` | Visual style preset, including live-action, photorealistic, glamour, anime, cyberpunk, or documentary. |
 | `lighting` | Lighting preset, including candlelight, neon, golden hour, moonlight, or chiaroscuro. |
