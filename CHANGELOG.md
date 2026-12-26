@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-26
+
+### Fixed
+
+- The History row now reserves its layout height and grows a restored node that was saved before the row existed, instead of overlapping the widget below it.
+
 ## [2.4.0] - 2026-12-26
 
 ### Added

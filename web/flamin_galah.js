@@ -528,11 +528,19 @@ function installDescriptionHistory(node) {
     });
     if (dom) {
         dom.serialize = false;
+        // Reserve real layout height: without computeSize the row
+        // overlaps the widget below it on a restored node.
+        dom.computeSize = (width) => [width, 30];
         const from = node.widgets.indexOf(dom);
         const to = node.widgets.indexOf(field) + 1;
         if (from > -1 && from !== to) {
             node.widgets.splice(from, 1);
             node.widgets.splice(to, 0, dom);
+        }
+        // Grow a restored node that was saved before this row existed.
+        const needed = node.computeSize?.();
+        if (needed && node.size && node.size[1] < needed[1]) {
+            node.setSize([node.size[0], needed[1]]);
         }
     }
 }
