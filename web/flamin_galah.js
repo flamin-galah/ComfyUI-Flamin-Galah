@@ -349,9 +349,30 @@ function installRunInfo(node) {
     const el = document.createElement("div");
     // Reserve the stamp's space from the start so the node never
     // changes size when the first run finishes.
-    el.textContent = "Not run yet";
-    el.style.display = "block";
-    el.style.opacity = "0.55";
+    const stamp = document.createElement("span");
+    stamp.textContent = "Not run yet";
+    stamp.style.flex = "1 1 0";
+    stamp.style.minWidth = "0";
+    stamp.style.opacity = "0.55";
+    const historyButton = document.createElement("button");
+    historyButton.type = "button";
+    historyButton.textContent = "History";
+    historyButton.title = "Recent extra_description entries — pick one to reuse it";
+    historyButton.style.flex = "0 0 auto";
+    historyButton.style.border = "0";
+    historyButton.style.borderRadius = "5px";
+    historyButton.style.background = "#3a3a3a";
+    historyButton.style.color = "#f3f3f3";
+    historyButton.style.font = "600 11px Segoe UI, sans-serif";
+    historyButton.style.padding = "2px 8px";
+    historyButton.style.cursor = "pointer";
+    historyButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+    node._fgHistoryButton = historyButton;
+    el.appendChild(stamp);
+    el.appendChild(historyButton);
+    el.style.display = "flex";
+    el.style.alignItems = "center";
+    el.style.gap = "6px";
     el.style.width = "100%";
     el.style.boxSizing = "border-box";
     el.style.padding = "4px 6px";
@@ -365,7 +386,7 @@ function installRunInfo(node) {
         serialize: false,
         getMinHeight: () => 28,
         getMaxHeight: () => 44,
-        getValue: () => el.textContent,
+        getValue: () => stamp.textContent,
         setValue() {},
     });
     if (dom) {
@@ -376,8 +397,8 @@ function installRunInfo(node) {
         const result = onExecuted?.apply(this, arguments);
         const info = output?.fg_run_info?.[0];
         if (info) {
-            el.textContent = info;
-            el.style.opacity = "1";
+            stamp.textContent = info;
+            stamp.style.opacity = "1";
             node.setDirtyCanvas?.(true, true);
         }
         return result;
@@ -407,75 +428,15 @@ function saveDescriptionHistory(entries) {
 
 // Shared recent-entries history for extra_description on all three nodes.
 // Entries are recorded when a node runs (and when the field loses focus),
-// kept in the browser's localStorage, and picking one refills the field.
+// kept in the browser's localStorage, and picking one from the History
+// button's popup refills the field.
 function installDescriptionHistory(node) {
     const field = node.widgets?.find((w) => w.name === "extra_description");
-    if (!field || field._fgHistory) {
+    const button = node._fgHistoryButton;
+    if (!field || !button || field._fgHistory) {
         return;
     }
     field._fgHistory = true;
-
-    const root = document.createElement("div");
-    root.style.display = "flex";
-    root.style.gap = "4px";
-    root.style.width = "100%";
-    root.style.boxSizing = "border-box";
-
-    const select = document.createElement("select");
-    select.title = "Recent extra_description entries — pick one to reuse it";
-    select.setAttribute("aria-label", select.title);
-    select.style.flex = "1 1 0";
-    select.style.minWidth = "0";
-    select.style.height = "26px";
-    select.style.border = "0";
-    select.style.borderRadius = "6px";
-    select.style.background = "#3a3a3a";
-    select.style.color = "#f3f3f3";
-    select.style.font = "600 11px Segoe UI, sans-serif";
-    select.style.padding = "0 4px";
-    select.style.cursor = "pointer";
-
-    const clear = document.createElement("button");
-    clear.type = "button";
-    clear.textContent = "Clear";
-    clear.title = "Clear the extra_description history";
-    clear.style.flex = "0 0 auto";
-    clear.style.height = "26px";
-    clear.style.border = "0";
-    clear.style.borderRadius = "6px";
-    clear.style.background = "#3a3a3a";
-    clear.style.color = "#f3f3f3";
-    clear.style.font = "600 11px Segoe UI, sans-serif";
-    clear.style.padding = "0 8px";
-    clear.style.cursor = "pointer";
-
-    root.appendChild(select);
-    root.appendChild(clear);
-    for (const el of [select, clear]) {
-        el.addEventListener("pointerdown", (event) => event.stopPropagation());
-    }
-
-    function refresh() {
-        const entries = loadDescriptionHistory();
-        select.replaceChildren();
-        const head = document.createElement("option");
-        head.value = "";
-        head.textContent = entries.length
-            ? `History (${entries.length}) — pick to reuse`
-            : "History — nothing saved yet";
-        select.appendChild(head);
-        entries.forEach((entry, i) => {
-            const option = document.createElement("option");
-            option.value = String(i);
-            const oneLine = entry.replace(/\s+/g, " ").trim();
-            option.textContent = oneLine.length > 72 ? oneLine.slice(0, 71) + "…" : oneLine;
-            option.title = entry;
-            select.appendChild(option);
-        });
-        select.value = "";
-        clear.disabled = entries.length === 0;
-        clear.style.opacity = entries.length ? "1" : "0.45";
-    }
 
     function record() {
         const value = String(field.value || "").trim();
@@ -485,27 +446,101 @@ function installDescriptionHistory(node) {
         const entries = loadDescriptionHistory().filter((x) => x !== value);
         entries.unshift(value);
         saveDescriptionHistory(entries);
-        refresh();
     }
 
-    select.addEventListener("change", () => {
-        const entries = loadDescriptionHistory();
-        const entry = entries[Number(select.value)];
-        if (entry !== undefined) {
-            field.value = entry;
-            if (field.inputEl) {
-                field.inputEl.value = entry;
-            }
-            field.callback?.(entry);
-            node.setDirtyCanvas?.(true, true);
+    let popup = null;
+    function closePopup() {
+        popup?.remove();
+        popup = null;
+        document.removeEventListener("pointerdown", onOutside, true);
+    }
+    function onOutside(event) {
+        if (popup && !popup.contains(event.target) && event.target !== button) {
+            closePopup();
         }
-        select.value = "";
-    });
-    clear.addEventListener("click", (event) => {
+    }
+    function openPopup() {
+        closePopup();
+        const entries = loadDescriptionHistory();
+        popup = document.createElement("div");
+        popup.style.position = "fixed";
+        popup.style.zIndex = "10000";
+        popup.style.width = "340px";
+        popup.style.maxWidth = "90vw";
+        popup.style.maxHeight = "320px";
+        popup.style.overflowY = "auto";
+        popup.style.background = "#242424";
+        popup.style.border = "1px solid #4a4a4a";
+        popup.style.borderRadius = "8px";
+        popup.style.boxShadow = "0 8px 24px rgba(0,0,0,0.55)";
+        popup.style.padding = "4px";
+        popup.style.font = "12px Segoe UI, sans-serif";
+        popup.style.color = "#f3f3f3";
+        const rect = button.getBoundingClientRect();
+        popup.style.left = Math.max(8, Math.min(rect.right - 340, window.innerWidth - 348)) + "px";
+        popup.style.bottom = Math.max(8, window.innerHeight - rect.top + 4) + "px";
+
+        const item = (label, title, onClick, muted = false) => {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.textContent = label;
+            row.title = title;
+            row.style.display = "block";
+            row.style.width = "100%";
+            row.style.textAlign = "left";
+            row.style.border = "0";
+            row.style.borderRadius = "5px";
+            row.style.background = "transparent";
+            row.style.color = muted ? "#b8b8b8" : "#f3f3f3";
+            row.style.font = "inherit";
+            row.style.padding = "6px 8px";
+            row.style.cursor = "pointer";
+            row.style.whiteSpace = "nowrap";
+            row.style.overflow = "hidden";
+            row.style.textOverflow = "ellipsis";
+            row.addEventListener("mouseenter", () => { row.style.background = "#3a3a3a"; });
+            row.addEventListener("mouseleave", () => { row.style.background = "transparent"; });
+            row.addEventListener("click", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onClick();
+            });
+            popup.appendChild(row);
+        };
+
+        if (!entries.length) {
+            item("Nothing saved yet — run a node first", "", () => closePopup(), true);
+        }
+        entries.forEach((entry) => {
+            const oneLine = entry.replace(/\s+/g, " ").trim();
+            item(oneLine, entry, () => {
+                field.value = entry;
+                if (field.inputEl) {
+                    field.inputEl.value = entry;
+                }
+                field.callback?.(entry);
+                node.setDirtyCanvas?.(true, true);
+                closePopup();
+            });
+        });
+        if (entries.length) {
+            item("Clear history", "Wipe the extra_description history", () => {
+                saveDescriptionHistory([]);
+                closePopup();
+            }, true);
+        }
+        document.body.appendChild(popup);
+        document.addEventListener("pointerdown", onOutside, true);
+    }
+
+    button.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        saveDescriptionHistory([]);
-        refresh();
+        if (popup) {
+            closePopup();
+        } else {
+            openPopup();
+        }
     });
     field.inputEl?.addEventListener("blur", record);
     const onExecuted = node.onExecuted;
@@ -514,35 +549,6 @@ function installDescriptionHistory(node) {
         record();
         return result;
     };
-    // Another node's run may have added entries; refresh when this
-    // dropdown is opened so the list is never stale.
-    select.addEventListener("focus", refresh);
-    refresh();
-
-    const dom = node.addDOMWidget("fg_description_history", "fg_description_history", root, {
-        serialize: false,
-        getMinHeight: () => 30,
-        getMaxHeight: () => 30,
-        getValue: () => "",
-        setValue() {},
-    });
-    if (dom) {
-        dom.serialize = false;
-        // Reserve real layout height: without computeSize the row
-        // overlaps the widget below it on a restored node.
-        dom.computeSize = (width) => [width, 30];
-        const from = node.widgets.indexOf(dom);
-        const to = node.widgets.indexOf(field) + 1;
-        if (from > -1 && from !== to) {
-            node.widgets.splice(from, 1);
-            node.widgets.splice(to, 0, dom);
-        }
-        // Grow a restored node that was saved before this row existed.
-        const needed = node.computeSize?.();
-        if (needed && node.size && node.size[1] < needed[1]) {
-            node.setSize([node.size[0], needed[1]]);
-        }
-    }
 }
 
 function apply(node) {

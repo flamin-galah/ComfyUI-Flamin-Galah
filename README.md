@@ -206,7 +206,7 @@ Builds a prompt from scene directions and filmmaker-style controls using Ollama.
 | `extra_details` | Additional texture, atmosphere, depth of field, or scene details. |
 | `ollama_model` | Text-writing model. |
 
-Every node keeps a shared history of recent `extra_description` entries in the browser (last 30, recorded when a node runs or the field loses focus): pick one from the History dropdown under the field to reuse it, or Clear to wipe the list. It lives in the browser's local storage, never in the workflow file.
+Every node keeps a shared history of recent `extra_description` entries in the browser (last 30, recorded when a node runs or the field loses focus): pick one from the History button in the run-info row to reuse it, or Clear history in that popup to wipe the list. It lives in the browser's local storage, never in the workflow file.
 
 The duration pills offer **4, 5, 6, 7, 8, 9, 10, 12, and 15 seconds**. Any duration the model wrote (for example “lasts about 5 seconds”) is replaced with the selected value.
 

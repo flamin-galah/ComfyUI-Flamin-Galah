@@ -9,6 +9,12 @@ The version in `pyproject.toml` is the source of truth; see
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-26
+
+### Changed
+
+- The `extra_description` history moved from a full-width dropdown row under the field to a small History button in the run-info row; clicking it opens a popup list (with Clear history at the bottom). No extra node height.
+
 ## [2.4.1] - 2026-12-26
 
 ### Fixed
